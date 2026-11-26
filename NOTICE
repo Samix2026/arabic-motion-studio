@@ -36,6 +36,14 @@ cinecode (adapted portions)
   two-pass audio mastering (tools/master-audio.py).
   Full license text: licenses/cinecode-MIT.txt
 
+video-explainer (design reference, no code copied)
+  lib/world.js (the world camera) follows the camera design of
+  ExplainerStage in video-explainer by Peter Yang
+  (https://github.com/petergyang/video-explainer), MIT License:
+  one continuous world layer, camera moves, whips, dives and shakes on a
+  single paused timeline. The implementation in this repository is
+  original and licensed under Apache-2.0.
+
 GSAP (not bundled)
   Templates and examples load GSAP from the jsDelivr CDN
   (https://cdn.jsdelivr.net/npm/gsap@3.14.2/). GSAP is distributed by its

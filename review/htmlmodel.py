@@ -375,16 +375,23 @@ _MOTION_HELPERS = {
     "shot.highlightBox":  (1, 2, 0.45, 0.0, None),
     "shot.spotlight":     (1, 2, 0.5, 0.0, None),
     "shot.calloutLine":   (1, 2, 0.5, 0.0, None),
+    # lib/world.js: the target is the world view; the camera moves the scene.
+    "world.moveTo":       (1, 2, 1.1, 0.0, None),
+    "world.whipTo":       (1, 2, 0.55, 0.0, None),
+    "world.focus":        (1, 2, 1.1, 0.0, None),
+    "world.dive":         (1, 2, 0.85, 0.0, None),
+    "world.shake":        (1, 2, 0.32, 0.0, None),
 }
 
 # MS.* members that are utilities or attribute-driven, not timeline motion.
 _NON_MOTION_MS = {
     "applyReviewAttributes", "parseRegion", "regionTransform", "shot.place",
+    "world.mount", "world.placeBox",
 }
 
 _MS_CALL = re.compile(r"\bMS\.((?:\w+\.)*\w+)\s*\(")
 _MS_DYNAMIC = re.compile(r"\bMS\.(?:\w+\.)*\w+\s*\[|\bMS\s*\[")
-_MOTION_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["'][^"']*motion\.js["']""")
+_MOTION_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:motion|world)\.js["']""")
 _NUM = re.compile(r"-?[0-9.]+")
 
 
@@ -644,7 +651,7 @@ def parse(project_dir: str) -> CompositionModel:
     helper_events += _parse_push_in_attributes(script, html, model)
     if _MOTION_SCRIPT.search(html) and helper_events == 0:
         model.unparsed_motion.append(
-            "lib/motion.js loaded but no resolvable motion helper call was parsed")
+            "lib/motion.js or lib/world.js loaded but no resolvable motion helper call was parsed")
     if _MS_DYNAMIC.search(script):
         model.unparsed_motion.append("dynamic MS[...] motion invocation")
 
