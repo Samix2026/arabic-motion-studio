@@ -195,6 +195,25 @@ def resolve_annotations(raw: Iterable[Dict], fps: float) -> Tuple[List[Dict], Li
     return out, found
 
 
+# World-camera moves (lib/world.js) that are discontinuous by design. The camera
+# moves every element on the world layer at once, so each one is scoped to all
+# tracks ("*"). Smooth moves (moveTo, focus) are not annotated.
+WORLD_CAMERA_KINDS = {"world.whipTo": "whip", "world.dive": "whip", "world.shake": "impact"}
+
+
+def world_camera_discontinuities(events: Iterable[Tuple[str, float, float]]) -> List[Dict]:
+    """(helper path, start s, duration s) of parsed MS.world.* calls -> spec-style
+    ``discontinuities`` entries, marked as derived."""
+    out = []
+    for path, start, duration in events:
+        kind = WORLD_CAMERA_KINDS.get(path)
+        if kind is None:
+            continue
+        out.append({"kind": kind, "times": [round(start, 3), round(start + max(duration, 0.0), 3)],
+                    "property": "*", "note": "derived from MS.%s at %.2fs" % (path, start)})
+    return out
+
+
 def _annotation_for(annotations, name: str, frame: int, check: str) -> Optional[Dict]:
     for a in annotations:
         if check in a["suppress"] and a["lo"] <= frame <= a["hi"] and fnmatch.fnmatchcase(name, a["pattern"]):

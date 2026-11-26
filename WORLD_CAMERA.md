@@ -56,8 +56,14 @@ seconds. Durations are seconds.
 - Arabic text inside the world follows `CONTENT_RULES.md` (Alexandria, RTL,
   no tashkeel). The camera has no reading direction of its own; plan routes so
   the story moves right to left when it has a sequence.
-- The review parser (`review/htmlmodel.py`) counts every `MS.world.*` move as
+- Write the view selector, the time and the duration as literals
+  (`MS.world.whipTo(tl, "#world-view", 13.5, {...})`), not variables: the review
+  parser (`review/htmlmodel.py`) reads them from the call to count every move as
   motion in the scene where it starts. `mount` is setup, not motion.
+- Whips, dives and shakes are discontinuous by design. Validation derives an
+  intentional discontinuity for each one (`whip` for whip and dive, `impact`
+  for shake, all tracks), so they are not reported as one-frame jumps. Smooth
+  moves get no annotation and are checked as usual.
 
 ## Credit
 

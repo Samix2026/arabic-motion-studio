@@ -134,6 +134,26 @@ class TestMotionChecks(unittest.TestCase):
         self.assertEqual((first, back), (0, [float(x) for x in dense]))
 
 
+class TestWorldCameraDiscontinuities(unittest.TestCase):
+    def test_only_discontinuous_camera_moves_are_derived(self):
+        d = v.world_camera_discontinuities([("world.whipTo", 4.0, 0.55), ("world.dive", 10.0, 0.9),
+                                            ("world.shake", 12.0, 0.3), ("world.moveTo", 1.0, 1.1),
+                                            ("world.focus", 2.0, 1.1), ("enter.fadeScale", 3.0, 0.6)])
+        self.assertEqual(["whip", "whip", "impact"], [x["kind"] for x in d])
+        self.assertEqual([10.0, 10.9], d[1]["times"])
+        self.assertTrue(all(x["property"] == "*" for x in d))
+        self.assertIn("MS.world.dive", d[1]["note"])
+
+    def test_derived_dive_accepts_the_portal_spike_on_every_track(self):
+        # the whole world teleports for one frame at the dive peak (frame 418)
+        tracks = {"shop.box.x": [[0, 0], [417, 82], [418, 1682], [419, 82], [500, 82]],
+                  "pin.box.y": [[0, 0], [417, 10], [418, 900], [419, 10], [500, 10]]}
+        derived = v.world_camera_discontinuities([("world.dive", 413 / 30.0, 0.5)])
+        f = run(tracks, derived)
+        self.assertEqual([], codes(f, v.ERROR) + codes(f, v.WARNING))
+        self.assertEqual(2, len(codes(run(tracks), v.ERROR)), "unannotated spikes still fail")
+
+
 class TestStructure(unittest.TestCase):
     def test_impossible_ranges_fail(self):
         ctx = dict(CTX, scenes=[{"id": "a", "start": 0, "end": 0}, {"id": "b", "start": 500, "end": 700},
