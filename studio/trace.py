@@ -27,7 +27,7 @@ from typing import Dict, List, Optional
 
 from studio import prerender
 
-SCHEMA = 3   # 2: `boxes` (rendered geometry) for text attribution; 3: `canvas_items` (canvas text)
+SCHEMA = 4   # 2: `boxes` for text attribution; 3: `canvas_items` (canvas text); 4: world-layer elements
 ADAPTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hf_trace.mjs")
 _PIN = re.compile(r"hyperframes@(\d+\.\d+\.\d+)")
 _BOX_TRACK = re.compile(r"^(.+)\.box\.([xywh])$")

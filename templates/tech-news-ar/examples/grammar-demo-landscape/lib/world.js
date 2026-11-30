@@ -28,6 +28,15 @@
     MS.world.focus(tl, view, at, { target: "#place", fill: 0.8, duration: 1.1 })
     MS.world.dive(tl, view, at, { peak: 4, duration: 0.85, toX, toY, toScale })
     MS.world.shake(tl, view, at, { duration: 0.32, amp: 12 })
+
+  Text safety: text inside the world fades as the camera carries it toward the
+  safe margin and is not drawn once any of it would cross the margin or the
+  frame edge, so a camera move never leaves a cut word on screen. Shapes and
+  pictures are not affected. mount options: textMargin (px, default the
+  template margin 100/1920 of the view width, plus 8), textFade (px, 24),
+  fadeText: false to turn it off. The fade is a CSS filter on each text leaf,
+  so it never fights an opacity tween (withheld text is also visibility: hidden);
+  it is recomputed on every timeline render.
 */
 (function (root) {
   "use strict";
@@ -42,6 +51,64 @@
   // camera state per view selector; the pose is the one in force at build
   // time (mount), used to measure focus targets.
   var views = {};
+
+  // ---- text edge fade -------------------------------------------------------
+  // Elements in the world that hold their own visible text (outermost only, so
+  // a fade is never applied twice), outside SVG.
+  function textLeaves(world) {
+    if (typeof world.querySelectorAll !== "function") return [];
+    var out = [], all = world.querySelectorAll("*");
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i], own = false;
+      if (n.closest && n.closest("svg")) continue;
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3 && /\S/.test(c.nodeValue)) { own = true; break; }
+      }
+      if (!own) continue;
+      var nested = false;
+      for (var j = 0; j < out.length; j++) if (out[j].contains(n)) { nested = true; break; }
+      if (!nested) out.push(n);
+    }
+    return out;
+  }
+  // Extent of the glyphs themselves, not of the element's box.
+  function textRect(n) {
+    if (root.document && root.document.createRange) {
+      var rg = root.document.createRange();
+      rg.selectNodeContents(n);
+      var b = rg.getBoundingClientRect();
+      if (b && b.width > 0) return b;
+    }
+    return n.getBoundingClientRect();
+  }
+  function fadeText(r) {
+    if (!r.texts.length) return;
+    var v = r.el.getBoundingClientRect(), m = r.textMargin, band = r.textFade;
+    for (var i = 0; i < r.texts.length; i++) {
+      var n = r.texts[i], b = textRect(n), k = 1;
+      if (b.width > 0 && b.height > 0) {
+        var d = Math.min(b.left - v.left - m, v.right - m - b.right, b.top - v.top, v.bottom - b.bottom);
+        k = d <= 0 ? 0 : Math.min(1, d / band);
+      }
+      var f = k >= 1 ? "" : "opacity(" + k.toFixed(3) + ")";
+      if (n.style.filter !== f) n.style.filter = f;
+      // withheld text is also hidden, so layout checks do not count it as text
+      if (k <= 0) { if (!n.__msHidden) { n.style.visibility = "hidden"; n.__msHidden = true; } }
+      else if (n.__msHidden) { n.style.visibility = ""; n.__msHidden = false; }
+    }
+  }
+  function fadeAll() {
+    for (var key in views) if (Object.prototype.hasOwnProperty.call(views, key)) fadeText(views[key]);
+  }
+  // Recompute after every render of the timeline (seek, scrub, play), and on
+  // HyperFrames' own seek event (the render path).
+  function hook(tl) {
+    if (tl.__msWorldHooked || typeof tl.render !== "function") return;
+    var render = tl.render;
+    tl.render = function () { var out = render.apply(this, arguments); fadeAll(); return out; };
+    tl.__msWorldHooked = true;
+    if (root.addEventListener) root.addEventListener("hf-seek", fadeAll);
+  }
 
   function rig(view) {
     var r = views[view];
@@ -76,7 +143,13 @@
     root.gsap.set(pivot, { scale: pose.scale, rotation: pose.rot, x: 0, y: 0 });
     tl.set(world, { x: -pose.x, y: -pose.y }, 0);
     tl.set(pivot, { scale: pose.scale, rotation: pose.rot }, 0);
-    views[view] = { el: el, pivot: pivot, world: world, mountPose: pose };
+    var vw = el.clientWidth || 1080;
+    views[view] = { el: el, pivot: pivot, world: world, mountPose: pose,
+      texts: opt(o, "fadeText", true) ? textLeaves(world) : [],
+      textMargin: opt(o, "textMargin", Math.round(vw * 100 / 1920) + 8),
+      textFade: opt(o, "textFade", 24) };
+    hook(tl);
+    fadeText(views[view]);
   }
 
   function moveTo(tl, view, at, o) {
@@ -170,6 +243,7 @@
     focus: focus,
     dive: dive,
     shake: shake,
-    placeBox: placeBox
+    placeBox: placeBox,
+    fadeText: fadeAll
   };
 })(window);

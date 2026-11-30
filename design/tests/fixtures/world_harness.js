@@ -24,6 +24,18 @@ const calls = [];
 function rec(kind) {
   return (target, vars, at) => calls.push({ kind, target: target.name, vars: JSON.parse(JSON.stringify(vars)), at });
 }
+// Text leaves for the edge-fade scenario: the view is 1080 wide, margin 64
+// (100/1920 of the width, plus 8), fade band 24.
+function leaf(name, rect) {
+  const n = el(name, rect);
+  n.firstChild = { nodeType: 3, nodeValue: name, nextSibling: null };
+  n.contains = () => false;
+  return n;
+}
+const texts = [leaf("inside", { left: 400, top: 500, right: 600, bottom: 560, width: 200, height: 60 }),
+               leaf("band", { left: 76, top: 500, right: 276, bottom: 560, width: 200, height: 60 }),
+               leaf("cut", { left: 30, top: 500, right: 230, bottom: 560, width: 200, height: 60 }),
+               leaf("below", { left: 400, top: 1900, right: 600, bottom: 1960, width: 200, height: 60 })];
 const sandbox = {
   document: { querySelector: (s) => nodes[s] || null },
   gsap: { set: (t, v) => calls.push({ kind: "now", target: t.name, vars: v }) },
@@ -34,6 +46,8 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(worldPath, "utf8"), sandbox);
 const W = sandbox.MS.world;
 const tl = { set: rec("set"), to: rec("to") };
+let renders = 0;
+tl.render = function () { renders++; return this; };
 
 const scenarios = {
   move() {
@@ -55,6 +69,16 @@ const scenarios = {
   shake() {
     W.mount(tl, "#view", {});
     W.shake(tl, "#view", 1, { duration: 0.4, amp: 10 });
+  },
+  fade() {
+    view.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1080, bottom: 1920, width: 1080, height: 1920 });
+    world.querySelectorAll = () => texts;
+    W.mount(tl, "#view", {});
+    const atMount = texts.map((t) => [t.style.filter || "", t.style.visibility || ""]);
+    texts[2].getBoundingClientRect = () => ({ left: 400, top: 500, right: 600, bottom: 560, width: 200, height: 60 });
+    tl.render(1);
+    calls.push({ kind: "fade", atMount, afterRender: texts.map((t) => [t.style.filter || "", t.style.visibility || ""]),
+                 renders });
   },
   unmounted() {
     try { W.moveTo(tl, "#nope", 1, { x: 1 }); } catch (e) { calls.push({ kind: "error", message: e.message }); }

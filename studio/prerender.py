@@ -214,6 +214,25 @@ def world_camera_discontinuities(events: Iterable[Tuple[str, float, float]]) -> 
     return out
 
 
+def camera_mix_findings(scenes: Iterable, events: Iterable) -> List[Dict]:
+    """A scene drives either the scene camera (lib/motion.js MS.camera.*) or the
+    world camera (lib/world.js MS.world.*), never both: the two transforms stack
+    and neither move can be framed on its own. ERROR per offending scene.
+    ``scenes``: objects with id/start/end; ``events``: objects with source/start."""
+    events = list(events)
+    out = []
+    for sc in scenes:
+        inside = [e for e in events if sc.start <= e.start < sc.end]
+        cam = sorted({e.source.split(":", 1)[1] for e in inside if e.source.startswith("helper:camera.")})
+        world = sorted({e.source.split(":", 1)[1] for e in inside if e.source.startswith("helper:world.")})
+        if cam and world:
+            out.append(finding(ERROR, "camera_mixed",
+                               "scene uses both the scene camera (%s) and the world camera (%s); "
+                               "move the view with MS.world.moveTo/focus instead of MS.camera.*"
+                               % (", ".join(cam), ", ".join(world)), source="build", scene=sc.id))
+    return out
+
+
 def _annotation_for(annotations, name: str, frame: int, check: str) -> Optional[Dict]:
     for a in annotations:
         if check in a["suppress"] and a["lo"] <= frame <= a["hi"] and fnmatch.fnmatchcase(name, a["pattern"]):

@@ -134,6 +134,30 @@ class TestMotionChecks(unittest.TestCase):
         self.assertEqual((first, back), (0, [float(x) for x in dense]))
 
 
+class TestCameraMix(unittest.TestCase):
+    """A scene drives either MS.camera.* or MS.world.*, never both."""
+
+    @staticmethod
+    def _sc(id, start, end):
+        return type("S", (), {"id": id, "start": start, "end": end})()
+
+    @staticmethod
+    def _ev(source, start):
+        return type("E", (), {"source": source, "start": start})()
+
+    def test_scene_mixing_both_cameras_is_an_error(self):
+        f = v.camera_mix_findings([self._sc("s1", 0, 5), self._sc("s2", 5, 10)],
+                                  [self._ev("helper:camera.pushIn", 1), self._ev("helper:world.moveTo", 2),
+                                   self._ev("helper:world.whipTo", 6)])
+        self.assertEqual([(x["severity"], x["code"], x["scene"]) for x in f], [("ERROR", "camera_mixed", "s1")])
+        self.assertIn("camera.pushIn", f[0]["reason"])
+
+    def test_each_camera_in_its_own_scene_is_fine(self):
+        self.assertEqual(v.camera_mix_findings([self._sc("s1", 0, 5), self._sc("s2", 5, 10)],
+                                               [self._ev("helper:camera.pan", 1), self._ev("helper:world.dive", 6),
+                                                self._ev("literal", 2)]), [])
+
+
 class TestWorldCameraDiscontinuities(unittest.TestCase):
     def test_only_discontinuous_camera_moves_are_derived(self):
         d = v.world_camera_discontinuities([("world.whipTo", 4.0, 0.55), ("world.dive", 10.0, 0.9),

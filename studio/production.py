@@ -439,6 +439,11 @@ def check_build(project: str, brief: Dict) -> List[Dict]:
         if text in visible:
             f.append(prerender.finding(prerender.ERROR, "forbidden_text_present", "forbidden text in "
                                        "the composition", source="build", observed=text))
+    try:
+        model = htmlmodel.parse(project)
+        f.extend(prerender.camera_mix_findings(model.scenes, model.events))
+    except (OSError, ValueError):
+        pass
     f.extend(platforms.build_findings(project))  # social-short projects only
     return f
 

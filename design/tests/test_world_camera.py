@@ -75,6 +75,31 @@ class TestWorldCopies(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node required")
+class TestWorldTextFade(unittest.TestCase):
+    """Text on the world layer fades at the safe margin and is withheld past it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rec = [c for c in _run("fade")["calls"] if c["kind"] == "fade"][0]
+
+    def test_text_inside_is_untouched(self):
+        self.assertEqual(self.rec["atMount"][0], ["", ""])
+
+    def test_text_in_the_band_is_faded(self):
+        self.assertEqual(self.rec["atMount"][1], ["opacity(0.500)", ""])
+
+    def test_text_crossing_the_margin_is_withheld_and_hidden(self):
+        self.assertEqual(self.rec["atMount"][2], ["opacity(0.000)", "hidden"])
+
+    def test_text_past_the_frame_edge_is_withheld(self):
+        self.assertEqual(self.rec["atMount"][3], ["opacity(0.000)", "hidden"])
+
+    def test_every_render_recomputes_and_restores(self):
+        self.assertEqual(self.rec["renders"], 1)
+        self.assertEqual(self.rec["afterRender"][2], ["", ""])
+
+
+@unittest.skipUnless(shutil.which("node"), "node required")
 class TestWorldBehaviour(unittest.TestCase):
     def test_mount_styles_and_pose_at_time_zero(self):
         out = _run("move")

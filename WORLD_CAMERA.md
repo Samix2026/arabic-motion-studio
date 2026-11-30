@@ -64,6 +64,34 @@ seconds. Durations are seconds.
   intentional discontinuity for each one (`whip` for whip and dive, `impact`
   for shake, all tracks), so they are not reported as one-frame jumps. Smooth
   moves get no annotation and are checked as usual.
+- One camera per scene: a scene moves either the world camera (`MS.world.*`)
+  or the scene camera (`MS.camera.*`), never both. The build gate blocks a
+  scene that mixes them (`camera_mixed`); frame a place with `focus` or
+  `moveTo` instead of a push-in.
+
+## Text safety
+
+The camera carries text across the frame edge, so `lib/world.js` guards it:
+text on the world layer fades as it nears the safe margin (or the edge of the
+view) and is withheld, hidden, before any of it would cross it. A move never
+leaves a cut word on screen; cards, icons and routes keep travelling to the
+edge as usual. The fade is a CSS `filter: opacity()` on each element that holds
+its own text, so it never fights an opacity tween, and it is recomputed on
+every timeline render. Mount options: `textMargin` (default the template
+margin, 100/1920 of the view width, plus 8 px), `textFade` (24 px), and
+`fadeText: false` to turn it off.
+
+The production trace follows every element on the world layer (schema 4), so
+post-render text safety attributes margin ink there as it does elsewhere.
+
+- Size text boxes to the words (`white-space: nowrap`, no full-width
+  `left: 0; right: 0`), so the margin is measured on glyphs, not on the card.
+- When captions sit in a panel, end `#world-view` above the panel (give it an
+  explicit height) instead of laying the panel over the world: world text then
+  fades at the panel's edge instead of sliding under it.
+
+Example: `templates/tech-news-ar/examples/world-camera-demo` (one 18 s shot,
+four places, every move type; passes validation and post-render QA).
 
 ## Credit
 

@@ -567,6 +567,9 @@ cards. Load it after `lib/motion.js`. Full reference: `WORLD_CAMERA.md`.
 
 The review parser counts these calls as motion. Fixed UI that must not travel
 with the camera (a checklist, the chrome, captions) stays outside `#world-view`.
+A scene uses either this camera or `MS.camera.*`, never both (the build gate
+blocks `camera_mixed`). Text on the world layer fades and is withheld at the
+safe margin. Rules and a working example: `WORLD_CAMERA.md`.
 
 ## Layout signature and novelty (advisory)
 
