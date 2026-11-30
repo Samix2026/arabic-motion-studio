@@ -73,6 +73,34 @@ class StaticScanTests(unittest.TestCase):
                            'tl.fromTo("#t", { clipPath: "inset(0 0 0 35%)" }, { clipPath: "inset(0 0 0 0)" }, 0);'))
         self.assertIn(("ERROR", "text_clip_reveal"), self._codes(p))
 
+    def test_mask_reveal_from_hidden_is_transient_warning(self):
+        p = _project(_page('<p id="t">نص</p>', 'MS.enter.maskReveal(tl, "#t", 4.2, { duration: 0.7 });'))
+        codes = self._codes(p)
+        self.assertIn(("WARNING", "text_clip_transient"), codes)
+        self.assertNotIn(("ERROR", "text_clip_reveal"), codes)
+
+    def test_mask_out_is_transient_warning(self):
+        p = _project(_page('<p id="t">نص</p>', 'MS.exit.maskOut(tl, "#t", 9);'))
+        self.assertEqual(self._codes(p), [("WARNING", "text_clip_transient")])
+
+    def test_explicit_start_zero_is_transient(self):
+        p = _project(_page('<p id="t">نص</p>', 'MS.enter.maskReveal(tl, "#t", 0, { start: 0, duration: 0.8 });'))
+        self.assertEqual(self._codes(p), [("WARNING", "text_clip_transient")])
+
+    def test_clip_tween_hidden_to_open_is_transient(self):
+        p = _project(_page('<p id="t">نص</p>',
+                           'tl.fromTo("#t", { clipPath: "inset(0% 0% 0% 100%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.6 }, 2);'))
+        self.assertEqual(self._codes(p), [("WARNING", "text_clip_transient")])
+
+    def test_clip_tween_ending_partial_is_error(self):
+        p = _project(_page('<p id="t">نص</p>',
+                           'tl.to("#t", { clipPath: "inset(0% 0% 0% 40%)", duration: 0.6 }, 2);'))
+        self.assertIn(("ERROR", "text_clip_reveal"), self._codes(p))
+
+    def test_clip_on_non_text_is_ignored(self):
+        p = _project(_page('<div id="m"><img src="a.png"></div>', 'MS.enter.maskReveal(tl, "#m", 0, { start: 0.6 });'))
+        self.assertFalse([c for c in self._codes(p) if c[1].startswith("text_clip")])
+
     def test_overflow_hidden_on_text_is_error(self):
         p = _project(_page('<p id="t" style="overflow:hidden">نص</p>'))
         self.assertIn(("ERROR", "text_concealment"), self._codes(p))

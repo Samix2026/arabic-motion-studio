@@ -216,6 +216,38 @@ def _has_paint(node: Node, rules: List) -> bool:
     return False
 
 
+_INSET = re.compile(r"^\s*inset\(([^)]*)\)\s*$")
+
+
+def _clip_state(value: str) -> str:
+    """'open' (nothing clipped), 'closed' (everything clipped) or 'partial' for a clip-path value."""
+    v = value.strip().lower()
+    if v in ("none", "", "unset", "initial"):
+        return "open"
+    m = _INSET.match(v)
+    if not m:
+        return "partial"
+    parts = [p for p in re.split(r"\s+", m.group(1).split("round")[0].strip()) if p]
+    nums = []
+    for p in parts:
+        n = re.match(r"^(-?[0-9.]+)(%|px)?$", p)
+        if not n:
+            return "partial"
+        nums.append((float(n.group(1)), n.group(2) or "px"))
+    if all(x == 0 for x, _ in nums):
+        return "open"
+    # CSS shorthand: 1 value = all sides; 2 = t/b, r/l; 3 = t, r/l, b; 4 = t, r, b, l
+    t, r, b, l = {1: lambda n: (n[0], n[0], n[0], n[0]), 2: lambda n: (n[0], n[1], n[0], n[1]),
+                  3: lambda n: (n[0], n[1], n[2], n[1]), 4: lambda n: tuple(n)}.get(
+                      len(nums), lambda n: (n[0], n[1], n[2], n[3]))(nums)
+
+    def pct(side):
+        return side[0] if side[1] == "%" else 0.0
+    if pct(t) + pct(b) >= 100 or pct(l) + pct(r) >= 100:
+        return "closed"
+    return "partial"
+
+
 def static_findings(project_dir: str, html_path: Optional[str] = None) -> List[Dict]:
     path = html_path or os.path.join(project_dir, "index.html")
     with open(path, encoding="utf-8") as fh:
@@ -234,15 +266,62 @@ def static_findings(project_dir: str, html_path: Optional[str] = None) -> List[D
         findings.append({"code": code, "severity": sev, "where": where, "detail": detail})
 
     # 1. text clip reveals (JS timeline)
+    # A reveal is transient when the text starts fully hidden and ends fully visible (or, for an
+    # exit, starts fully visible and ends hidden): no frame shows a cut word as a resting state, so
+    # it is a WARNING. It is an ERROR when part of the text rests visible while the rest is cut:
+    # a reveal that starts partly open (MS `start` > 0, or a clip-path "from" that is neither fully
+    # open nor fully closed) shows that cut state as a still, from the first frame of the scene,
+    # which is the cover/thumbnail for a hook. A clip-path tween that does not end fully open or
+    # fully closed leaves the text cut after the motion; that is an ERROR too.
     js = "\n".join(scripts)
-    reveal = re.compile(r"MS\.(?:enter\.maskReveal|exit\.maskOut)\(\s*tl\s*,\s*[\"']([^\"']+)[\"']")
-    clip_tween = re.compile(r"tl\.(?:fromTo|to|from|set)\(\s*[\"']([^\"']+)[\"'][^;]*?clip(?:Path|-path)", re.S)
-    for pat, kind in ((reveal, "MS mask reveal/out"), (clip_tween, "clip-path tween")):
-        for m in pat.finditer(js):
-            for el in _targets(root, m.group(1)):
-                if el.has_text():
-                    add("text_clip_reveal", ERROR, "#" + el.id if el.id else m.group(1),
-                        "%s on text element; part of the text is hidden during its visible entrance/exit" % kind)
+    ms_call = re.compile(r"MS\.(enter\.maskReveal|exit\.maskOut)\(\s*tl\s*,\s*[\"']([^\"']+)[\"']\s*,"
+                         r"\s*([^,)]+)\s*(?:,\s*(\{[^}]*\}))?\s*\)")
+    for m in ms_call.finditer(js):
+        kind, sel, opts = m.group(1), m.group(2), m.group(4) or ""
+        sm = re.search(r"\bstart\s*:\s*([0-9.]+)", opts)
+        start = float(sm.group(1)) if sm else 0.0
+        for el in _targets(root, sel):
+            if not el.has_text():
+                continue
+            where = "#" + el.id if el.id else sel
+            if kind == "enter.maskReveal" and 0 < start < 1:
+                add("text_clip_reveal", ERROR, where,
+                    "MS mask reveal with start %.2f: the text rests %d%% revealed (cut words) from the scene's "
+                    "first frame until the wipe runs; reveal whole words instead, or start fully hidden"
+                    % (start, round(start * 100)))
+            else:
+                add("text_clip_transient", WARNING, where,
+                    "MS %s on text: transient wipe (%s); no frame rests on cut text"
+                    % ("mask reveal" if kind == "enter.maskReveal" else "mask out",
+                       "fully hidden to fully visible" if kind == "enter.maskReveal" else "fully visible to hidden"))
+    clip_tween = re.compile(r"tl\.(fromTo|to|from|set)\(\s*[\"']([^\"']+)[\"']([^;]*?)\)\s*;", re.S)
+    for m in clip_tween.finditer(js):
+        method, sel, body = m.group(1), m.group(2), m.group(3)
+        insets = re.findall(r"clip(?:Path|-path)\s*:\s*[\"']([^\"']*)[\"']", body)
+        if not insets:
+            continue
+        targets = [el for el in _targets(root, sel) if el.has_text()]
+        if not targets:
+            continue
+        states = [_clip_state(v) for v in insets]
+        if method == "fromTo" and len(states) >= 2:
+            first, last = states[0], states[-1]
+        elif method == "from":
+            first, last = states[0], "open"
+        else:  # to / set: the end state is what we know
+            first, last = None, states[-1]
+        transient = last in ("open", "closed") and first in (None, "open", "closed") and first != last
+        if method in ("to", "set"):
+            transient = last in ("open", "closed")
+        for el in targets:
+            where = "#" + el.id if el.id else sel
+            if transient:
+                add("text_clip_transient", WARNING, where,
+                    "clip-path tween on text: transient (%s to %s)" % (first or "current", last))
+            else:
+                add("text_clip_reveal", ERROR, where,
+                    "clip-path tween on text rests on a partial clip (%s to %s): part of the text stays cut"
+                    % (first or "current", last))
 
     # 2. concealment CSS on text-bearing elements
     for n in root.walk():
