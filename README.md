@@ -47,7 +47,7 @@ git clone https://github.com/Samix2026/arabic-motion-studio.git
 cd arabic-motion-studio
 ```
 
-لا يوجد ما يبنى. تحتاج Python 3.9 أو أحدث، وNode.js 22 أو أحدث، وFFmpeg، وChrome.
+لا يوجد ما يبنى. تحتاج Python 3.10 أو أحدث، وNode.js 22 أو أحدث، وFFmpeg، وChrome.
 
 على ويندوز: الاختبارات تنجح، لكن تصدير الفيديو نفسه لم يجرب بعد. الطريق الآمن حاليا هو WSL.
 

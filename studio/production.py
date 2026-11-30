@@ -1086,6 +1086,16 @@ def audio_qa(path: str, brief: Dict, ctx: Dict) -> Tuple[str, List[Dict]]:
 
 # ---------------------------------------------------------------- report
 
+def _display_path(path: str) -> str:
+    """Relative to the working directory when it is below it, else the path as
+    recorded. On Windows a path on another drive has no relative form."""
+    try:
+        rel = os.path.relpath(path)
+    except ValueError:
+        return path
+    return path if rel.startswith("..") else rel
+
+
 def report(project: str) -> str:
     state = load_state(project)
     phash = production_hash(project)
@@ -1134,7 +1144,7 @@ def report(project: str) -> str:
     r = state["stages"].get("render") or {}
     if r.get("hash") == phash and (r.get("details") or {}).get("output"):
         out = r["details"]["output"]
-        lines += ["", "Output:", out if os.path.relpath(out).startswith("..") else os.path.relpath(out)]
+        lines += ["", "Output:", _display_path(out)]
     if timing:
         lines += ["", "Timing: " + ", ".join(timing)]
     text = "\n".join(lines) + "\n"

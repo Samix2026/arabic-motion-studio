@@ -11,7 +11,7 @@ cd arabic-motion-studio
 npx --yes hyperframes@0.8.35 doctor      # FFmpeg, FFprobe and Chrome must show ✓
 ```
 
-You need Python 3.9+, Node.js 22+, FFmpeg and Chrome. There are no Python
+You need Python 3.10+, Node.js 22+, FFmpeg and Chrome. There are no Python
 dependencies to install. To author videos with an agent, install the HyperFrames
 skills as described in `README.en.md`.
 

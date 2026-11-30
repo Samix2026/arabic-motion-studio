@@ -336,6 +336,7 @@ class TestMediaHash(ProjectBase):
                             "the hash records absence, so the file appearing is an edit")
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read anything")
+    @unittest.skipIf(os.name == "nt", "chmod cannot make a file unreadable on Windows")
     def test_unreadable_media_is_not_silently_skipped(self):
         self.write("index.html", LEGACY_HTML % '<img src="media/card.png">')
         os.makedirs(os.path.join(self.p, "media"))
@@ -672,6 +673,26 @@ class TestBrowserTrace(unittest.TestCase):
         got, info = self.validate(spec)
         self.assertEqual(info["sources"], ["spec", "trace"])
         self.assertIn(("WARNING", "runtime_differs_from_spec"), [g[:2] for g in got])
+
+
+class DisplayPathTests(unittest.TestCase):
+    """The report must not crash when the output has no relative form (Windows, other drive)."""
+
+    def test_path_on_another_drive_is_printed_as_recorded(self):
+        def no_relative(*_a, **_k):
+            raise ValueError("path is on mount 'C:', start on mount 'D:'")
+        orig = os.path.relpath
+        os.path.relpath = no_relative
+        try:
+            self.assertEqual(P._display_path("C:\\out\\video.mp4"), "C:\\out\\video.mp4")
+        finally:
+            os.path.relpath = orig
+
+    def test_path_below_cwd_is_relative_and_outside_is_kept(self):
+        inside = os.path.join(os.getcwd(), "renders", "video.mp4")
+        self.assertEqual(P._display_path(inside), os.path.join("renders", "video.mp4"))
+        outside = os.path.abspath(os.path.join(os.getcwd(), "..", "elsewhere.mp4"))
+        self.assertEqual(P._display_path(outside), outside)
 
 
 if __name__ == "__main__":

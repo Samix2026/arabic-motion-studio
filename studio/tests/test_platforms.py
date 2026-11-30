@@ -569,7 +569,10 @@ class CoverTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 make_project(tmp)
                 os.chdir(tmp)
-                res = PL.covers("p")
+                try:
+                    res = PL.covers("p")
+                finally:
+                    os.chdir(cwd)   # leave before cleanup: Windows cannot remove the cwd
         finally:
             os.chdir(cwd)
             P.snapshot = orig
