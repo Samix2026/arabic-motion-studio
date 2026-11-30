@@ -32,7 +32,8 @@ IBM Plex Sans Arabic (bundled font files)
 cinecode (adapted portions)
   Copyright (c) 2026 Sarp Yıldız (@sarpstar)
   https://github.com/sarpstar/cinecode — MIT License.
-  Adapted: camera move vocabulary (lib/motion.js MS.camera.* in the templates).
+  Adapted: camera move vocabulary (lib/motion.js MS.camera.* in the templates),
+  two-pass audio mastering (tools/master-audio.py).
   Full license text: licenses/cinecode-MIT.txt
 
 GSAP (not bundled)

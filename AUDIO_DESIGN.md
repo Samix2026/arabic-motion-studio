@@ -195,7 +195,17 @@ ffmpeg -y -i video.mp4 -i music.wav -i sfx.wav -filter_complex \
   -map 0:v -map "[aout]" -c:v copy -c:a aac out.mp4
 ```
 
-Loudness normalization for a delivery master:
+Loudness normalization for a delivery master (recommended after the mix):
+
+```bash
+python3 tools/master-audio.py mixed.mp4 --target -16 --out mixed-norm.mp4
+```
+
+It measures with `loudnorm`, applies one fixed gain (`linear=true`, so the mix is
+not compressed), copies the video stream, encodes AAC 320k at 48 kHz, and prints
+the measurement before and after. The default target is `-16`; `--target -14`
+is the explicit choice for social/YouTube delivery. Use the plain single-pass
+command only as a fallback when the tool is unavailable:
 
 ```bash
 ffmpeg -y -i mixed.mp4 -af "loudnorm=I=-16:TP=-1.5:LRA=11" -c:v copy -c:a aac mixed-norm.mp4
