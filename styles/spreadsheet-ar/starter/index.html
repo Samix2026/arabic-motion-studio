@@ -1,0 +1,121 @@
+<!doctype html>
+<!--
+  spreadsheet-ar starter — Spreadsheet Film (HyperFrames + GSAP + canvas)
+  ------------------------------------------------------------------------
+  The whole film is drawn by lib/sheet.js from the story JSON below. Change the
+  story, not the engine. Rules: styles/spreadsheet-ar/STYLE.md.
+  Check before rendering:  python3 styles/cli.py check <project>
+  Demo story: a hypothetical restaurant (numbers are illustrative and say so on screen).
+-->
+<html lang="ar" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>فيلم الجدول: أين ذهب الربح؟</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+      }
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      :root { --ms-font: "Alexandria"; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #ffffff; }
+      body { font-family: "Alexandria", sans-serif; }
+      #root { position: relative; width: 1080px; height: 1920px; }
+      #sheet { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+      .font-warm { position: absolute; opacity: 0; pointer-events: none; font-family: "Alexandria"; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-format="portrait"
+      data-start="0"
+      data-duration="31"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <section id="s1" class="clip" data-visual="interface" data-start="0" data-duration="31" data-track-index="1">
+        <canvas id="sheet" width="1080" height="1920" data-object="spreadsheet"></canvas>
+        <span class="font-warm" style="font-weight:400">ابت 0123</span>
+        <span class="font-warm" style="font-weight:800">ابت 0123</span>
+      </section>
+    </div>
+
+    <script type="application/json" id="ms-style-story">
+{
+  "style": "spreadsheet-ar",
+  "duration": 31,
+  "file_name": "تحليل_المطعم.xlsx",
+  "tabs": ["الشهر الحالي", "السنة"],
+  "cold_open": { "until": 2.4, "rewind": 0.4, "state_at": 23.8, "camera": [0, 1085, 1.7],
+                 "caption": "عمولة التوصيل أكبر من ربحك 5 مرات" },
+  "edits": [
+    { "t": 2.6,  "ref": "A1",  "input": "مثال افتراضي: مطعم خلال شهر", "kind": "title", "merge": 2, "dur": 1.0 },
+    { "t": 4.0,  "ref": "A3",  "input": "المبيعات", "dur": 0.6 },
+    { "t": 4.7,  "ref": "B3",  "input": "300000", "shown": "300,000", "kind": "good", "dur": 0.6 },
+    { "t": 6.2,  "ref": "A5",  "input": "التكاليف", "kind": "head", "dur": 0.5 },
+    { "t": 6.9,  "ref": "A6",  "input": "مواد خام", "dur": 0.42 },
+    { "t": 7.35, "ref": "B6",  "input": "105000", "shown": "105,000", "kind": "cost", "dur": 0.32 },
+    { "t": 7.75, "ref": "A7",  "input": "رواتب", "dur": 0.42 },
+    { "t": 8.2,  "ref": "B7",  "input": "75000", "shown": "75,000", "kind": "cost", "dur": 0.32 },
+    { "t": 8.6,  "ref": "A8",  "input": "إيجار", "dur": 0.42 },
+    { "t": 9.05, "ref": "B8",  "input": "45000", "shown": "45,000", "kind": "cost", "dur": 0.32 },
+    { "t": 9.45, "ref": "A9",  "input": "عمولة التوصيل", "dur": 0.42 },
+    { "t": 9.9,  "ref": "B9",  "input": "48000", "shown": "48,000", "kind": "cost", "dur": 0.32 },
+    { "t": 10.3, "ref": "A10", "input": "تشغيل وكهرباء", "dur": 0.42 },
+    { "t": 10.75,"ref": "B10", "input": "18000", "shown": "18,000", "kind": "cost", "dur": 0.32 },
+    { "t": 11.4, "ref": "A11", "input": "إجمالي التكاليف", "kind": "head", "dur": 0.5 },
+    { "t": 12.0, "ref": "B11", "input": "=SUM(B6:B10)", "shown": "291,000", "kind": "sum", "dur": 0.9, "refs": [["B6:B10", "blue"]] },
+    { "t": 13.7, "ref": "A13", "input": "صافي الربح", "kind": "head", "dur": 0.45 },
+    { "t": 14.2, "ref": "B13", "input": "=B3-B11", "shown": "9,000", "kind": "hero", "dur": 0.7, "refs": [["B3", "blue"], ["B11", "red"]] },
+    { "t": 16.0, "ref": "A14", "input": "هامش الربح", "dur": 0.45 },
+    { "t": 16.5, "ref": "B14", "input": "=B13/B3", "shown": "3%", "kind": "hero", "dur": 0.6, "refs": [["B13", "blue"], ["B3", "red"]] },
+    { "t": 21.2, "ref": "A16", "input": "العمولة مقابل الربح", "kind": "head", "dur": 0.6 },
+    { "t": 21.9, "ref": "B16", "input": "=B9/B13", "shown": "533%", "kind": "hero", "dur": 0.7, "refs": [["B9", "blue"], ["B13", "red"]] }
+  ],
+  "rules": [ { "t": 19.2, "cells": ["A9", "B9"], "style": "alert" } ],
+  "captions": [
+    [2.4, 6.0, "مطعم يبيع 300 ألف ريال في الشهر"],
+    [6.0, 11.2, "ومصاريفه تبدو طبيعية جدا"],
+    [11.2, 13.6, "لنجمع التكاليف"],
+    [13.6, 18.8, "الربح: 9 آلاف فقط، أي 3%"],
+    [18.8, 21.1, "أين ذهب الربح؟"],
+    [21.1, 26.0, "عمولة التوصيل وحدها أكبر من ربحك 5 مرات"],
+    [26.0, 31.0, "راجع عقود التوصيل قبل أن تزيد المبيعات"]
+  ],
+  "camera": [
+    [2.4, 0, 230, 1.5], [6.0, 0, 230, 1.5], [6.9, 0, 600, 1.35], [19.0, 0, 600, 1.35],
+    [19.6, 0, 620, 1.75], [20.8, 0, 620, 1.75], [21.4, 0, 760, 1.4], [24.4, 0, 760, 1.4],
+    [26.0, 600, 1380, 0.78], [31.0, 600, 1380, 0.78]
+  ],
+  "payoff": { "t": 24.6, "from": "B16" },
+  "end_card": { "t": 26.2, "range": "A20:G27", "px": 48,
+                "lines": [["الربح لا يضيع في المبيعات", "ink"], ["يضيع في التفاصيل", "hero"]],
+                "handle": "@your_handle" }
+}
+    </script>
+    <script src="lib/sheet.js"></script>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const story = JSON.parse(document.getElementById("ms-style-story").textContent);
+      const engine = MSSheet.create(document.getElementById("sheet"), story);
+      const tl = gsap.timeline({ paused: true });
+      MSSheet.bind(tl, engine, story.duration);
+      document.fonts.ready.then(() => engine.render(tl.time()));
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

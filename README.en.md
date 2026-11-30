@@ -282,7 +282,7 @@ Topic documents: [`PRODUCTION.md`](PRODUCTION.md),
 ## Tests
 
 ```bash
-for d in studio design timing narration review costgate reference tools templates/tech-news-ar/tools; do
+for d in studio design timing narration review costgate reference tools styles templates/tech-news-ar/tools; do
   python3 -m unittest discover -s $d/tests || break
 done
 ```

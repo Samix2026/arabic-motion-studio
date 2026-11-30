@@ -38,6 +38,7 @@ when its trigger applies:
 | Scoring and the run record at run closure | `QUALITY_SCORE.md`, `RUN_METRICS.md` |
 | After publishing: retention and cleanup | `WORKFLOW_REFERENCE.md` §Published project retention policy, `CLEANUP.md` |
 | A TikTok / Instagram Reels short (`meta.json` → `"profile": "social-short"`) | `templates/social-short-ar/README.md` |
+| The story is a small business's numbers (margins, costs, commissions) or a trend in real public data | `styles/README.md`, then the style's `STYLE.md` |
 
 ## The only four inputs
 

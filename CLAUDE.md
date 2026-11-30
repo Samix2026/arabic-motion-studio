@@ -36,11 +36,13 @@ When instructions disagree, the higher one wins:
 
 - Python is standard library only. Do not add dependencies.
 - Keep the package layout (`studio/`, `design/`, `review/`, `timing/`,
-  `narration/`, `costgate/`, `reference/`, `tools/`).
+  `narration/`, `costgate/`, `reference/`, `tools/`, `styles/`).
+- A style's engine (`styles/<slug>/starter/lib/*.js`) is shared: a video
+  changes its story JSON, never the engine (`python3 styles/cli.py check`).
 - Every behaviour change needs a test. Run all suites before finishing:
 
   ```bash
-  for d in studio design timing narration review costgate reference tools templates/tech-news-ar/tools; do
+  for d in studio design timing narration review costgate reference tools styles templates/tech-news-ar/tools; do
     python3 -m unittest discover -s $d/tests || break
   done
   ```

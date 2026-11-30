@@ -1,0 +1,69 @@
+{
+  "id": "spreadsheet-ar-starter",
+  "name": "spreadsheet-ar-starter",
+  "brand": "generic",
+  "brandCompany": "",
+  "demo": true,
+  "format": "portrait",
+  "content_type": "spreadsheet_film",
+  "narration": "off",
+  "outputs": {
+    "master": {
+      "aspect_ratio": "9:16",
+      "resolution": "1080x1920",
+      "file": "renders/video.mp4"
+    },
+    "cover": {
+      "time_s": 1.0,
+      "file": null,
+      "text": null
+    },
+    "caption": {
+      "text": null,
+      "hashtags": []
+    },
+    "cta": {
+      "text": null,
+      "url": null
+    },
+    "platforms": {
+      "tiktok": {
+        "enabled": true
+      },
+      "instagram_reels": {
+        "enabled": true
+      },
+      "youtube_shorts": {
+        "enabled": true
+      },
+      "x": {
+        "enabled": true
+      }
+    }
+  },
+  "design_manifest": {
+    "brand": {
+      "subject": "Spreadsheet Film starter: hypothetical restaurant margins (illustrative numbers, labelled on screen)",
+      "product": "none",
+      "source": "style demo; style palette; Alexandria (SIL OFL 1.1)",
+      "identity_mode": "neutral",
+      "reference_scope": "project-only",
+      "composition_language": "fresh",
+      "inherited_from": null,
+      "inheritance_authorized": false
+    },
+    "user_identity": {
+      "x_handle": "@your_handle",
+      "show_handle": true
+    },
+    "visual_reference": {
+      "supplied": false,
+      "scope": "project-only",
+      "promoted_to_template": false
+    }
+  },
+  "style": "spreadsheet-ar",
+  "production": {
+    "typography": "Alexandria"
+  }
+}

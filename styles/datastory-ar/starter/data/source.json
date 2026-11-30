@@ -1,0 +1,13 @@
+{
+  "publisher": "World Bank",
+  "dataset": "World Development Indicators",
+  "indicator": "SL.TLF.CACT.FE.ZS",
+  "title": "Labor force participation rate, female (% of female population ages 15+) (modeled ILO estimate)",
+  "country": "SAU",
+  "url": "https://api.worldbank.org/v2/country/SAU/indicator/SL.TLF.CACT.FE.ZS?format=json&per_page=100",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://datacatalog.worldbank.org/public-licenses#cc-by",
+  "retrieved": "2026-11-30",
+  "source_last_updated": "2026-11-11",
+  "caveat": "Modelled ILO estimate, not a direct survey count."
+}
