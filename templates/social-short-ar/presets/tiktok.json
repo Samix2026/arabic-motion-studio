@@ -42,7 +42,7 @@
           ],
           "max_s": 30,
           "max_narration_wps": 2.8,
-          "source": "owner policy 2026-10-16; refine from TikTok/Instagram retention analytics"
+          "source": "default policy; refine from TikTok/Instagram retention analytics"
         },
         "safe_zone": {
           "top": 270,

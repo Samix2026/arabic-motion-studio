@@ -48,6 +48,16 @@ scopes in `CONTEXT_SCOPE.md`; this section only adds the profile mechanics.
 Supported ids: `nvidia`, `anthropic`, `openai`, `google`, `microsoft`, `apple`,
 `xai`, `deepseek`, `meta`, `higgsfield`, `generic`.
 
+**Publisher profiles** (`"role": "publisher"`) describe the account that posts a
+social-short video, not its subject. They live outside this folder, one folder each,
+in `assets/brand/<id>/brand.json` with their logos, fonts and `SHA256SUMS`
+(`templates/social-short-ar/README.md` §Publisher profile). For a third-party
+subject, `brand` stays the subject's profile and the publisher is applied as a second
+layer: `tools/apply-brand.py assets/brand/<id>/brand.json index.html --as publisher`
+writes `--pub-*` properties between `/* publisher:start … */` and `/* publisher:end */`
+and sets `meta.json` → `publisher`, leaving `brand` untouched. `darkVariant`, when a
+profile has one, adds `--brand-dark-*` (or `--pub-dark-*`).
+
 ## Legal / design rule
 
 The video should be **visually inspired by** a company's public identity but

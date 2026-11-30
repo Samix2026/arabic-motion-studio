@@ -37,6 +37,7 @@ when its trigger applies:
 | Automated review, proposals, the optional visual critic | `AI_REVIEW.md` |
 | Scoring and the run record at run closure | `QUALITY_SCORE.md`, `RUN_METRICS.md` |
 | After publishing: retention and cleanup | `WORKFLOW_REFERENCE.md` §Published project retention policy, `CLEANUP.md` |
+| A TikTok / Instagram Reels short (`meta.json` → `"profile": "social-short"`) | `templates/social-short-ar/README.md` |
 
 ## The only four inputs
 

@@ -507,7 +507,7 @@ def scene_of(frame: int, scenes: Sequence[Dict]) -> Optional[str]:
 # Rows inside the exempt bands (exempt_top from the top, exempt_bottom from the bottom)
 # are chrome and are not scanned. `ink` is "dark", "light" or "auto" (chosen per frame
 # from the dominant background). `status` is "default", "provisional" or "verified";
-# a provisional zone downgrades text ERRORs to WARNING.
+# a provisional zone keeps text ERRORs blocking and labels them (zone_status: provisional).
 
 def _legacy_zone(width: int, height: int, margin: int, top: int = CHROME_TOP,
                  bottom: int = CHROME_BOTTOM) -> Dict:
