@@ -3,9 +3,9 @@
 Run:
   python3 -m pytest -q tools/tests
 
-The test builds a 5 s colour video with a quiet sine tone (~-30 LUFS), masters
-it to -16 LUFS, and checks the delivered loudness, the true peak and that the
-video stream was copied rather than encoded again.
+The test builds an 8 s colour video with quiet, level-varying pink noise, masters
+it to -16 LUFS, and checks that linear mode ran (no compression), the delivered
+loudness, the true peak and that the video stream was copied, not encoded again.
 """
 
 from __future__ import annotations
@@ -58,9 +58,14 @@ class MasterAudioTest(unittest.TestCase):
         codec = "libx264" if ffmpeg_encoder("libx264") else "mpeg4"
         path = self.dir / "in.mp4"
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=navy:s=320x180:r=30:d=5",
-             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=5",
-             "-filter:a", "volume=-27dB", "-c:v", codec, "-pix_fmt", "yuv420p",
+            ["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=navy:s=320x180:r=30:d=8",
+             # Seeded pink noise whose level alternates every 2 s, so the measured
+             # loudness range is above 0. A steady tone measures LRA 0, and
+             # ffmpeg's loudnorm then refuses linear mode and compresses instead,
+             # which would hide the property this test exists to check.
+             "-f", "lavfi", "-i", "anoisesrc=color=pink:seed=7:sample_rate=48000:duration=8:amplitude=0.05",
+             "-filter:a", "volume='if(lt(mod(t,4),2),1,0.4)':eval=frame",
+             "-c:v", codec, "-pix_fmt", "yuv420p",
              "-c:a", "aac", "-b:a", "192k", "-shortest", str(path)],
             check=True, capture_output=True)
         return path
@@ -76,6 +81,8 @@ class MasterAudioTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("pass 1:", p.stdout)
         self.assertIn("re-measured", p.stdout)
+        self.assertIn("normalization_type=linear", p.stdout, "the mix must not be compressed")
+        self.assertNotIn("dynamic mode ran", p.stdout)
 
         after = measure(output)
         self.assertGreaterEqual(after["I"], -17.0)
