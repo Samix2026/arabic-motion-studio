@@ -100,6 +100,12 @@ try {
     };
     for (const tl of Object.values(window.__timelines ?? {})) walk(tl);
     for (const a of document.getAnimations?.() ?? []) add(a.effect?.target, "animated"); // CSS/WAAPI
+    // World camera (lib/world.js): the camera animates the world layer, so the
+    // places and the text on it move without being tween targets. Trace them so
+    // text safety can attribute their ink (SVG internals stay with their <svg>).
+    document.querySelectorAll(".ms-world").forEach((w) => w.querySelectorAll("*").forEach((el) => {
+      if (el.tagName.toLowerCase() === "svg" || !el.closest("svg")) add(el, "world");
+    }));
     const list = [...picked.entries()];
     const seen = new Set();
     window.__msTraceEls = [];
@@ -131,6 +137,9 @@ try {
         const s = getComputedStyle(n);
         if (s.display === "none" || s.visibility === "hidden") return 0;
         a *= parseFloat(s.opacity);
+        // lib/world.js fades text at the margin with filter: opacity(k)
+        const fo = /opacity\(([\d.]+)(%?)\)/.exec(s.filter || "");
+        if (fo) a *= parseFloat(fo[1]) / (fo[2] ? 100 : 1);
       }
       return a;
     };

@@ -439,6 +439,11 @@ def check_build(project: str, brief: Dict) -> List[Dict]:
         if text in visible:
             f.append(prerender.finding(prerender.ERROR, "forbidden_text_present", "forbidden text in "
                                        "the composition", source="build", observed=text))
+    try:
+        model = htmlmodel.parse(project)
+        f.extend(prerender.camera_mix_findings(model.scenes, model.events))
+    except (OSError, ValueError):
+        pass
     f.extend(platforms.build_findings(project))  # social-short projects only
     return f
 
@@ -495,7 +500,16 @@ def numeric_validation(project: str, ctx: Dict, spec: Optional[Dict], policy: Di
     """spec tracks + runtime trace → normalized tracks → the same validator."""
     f: List[Dict] = []
     spec = spec or {}
-    annotations, af = prerender.resolve_annotations(spec.get("discontinuities"), ctx["fps"])
+    derived = []
+    try:
+        model = htmlmodel.parse(project)
+        derived = prerender.world_camera_discontinuities(
+            (e.source.split(":", 1)[1], e.start, e.duration) for e in model.events
+            if e.source.startswith("helper:world."))
+    except (OSError, ValueError):
+        pass
+    annotations, af = prerender.resolve_annotations(list(spec.get("discontinuities") or []) + derived,
+                                                    ctx["fps"])
     f.extend(af)
     info: Dict = {"sources": []}
     spec_tracks = {}

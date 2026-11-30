@@ -106,7 +106,8 @@ through the browser trace (rendered boxes) and its text. Text a style engine
 draws on a canvas is attributed the same way: the engine publishes each item it
 drew (`styles/lib/canvas-text.js`) and the trace carries them as `canvas_items`
 (schema 3), kind `text`, `chrome` (a simulated window's own interface, `INFO`)
-or `shape`. Confirmed
+or `shape`. Elements on a world-camera layer (`lib/world.js`) move with the
+camera without being tween targets; the trace follows them too (schema 4). Confirmed
 text is an `ERROR`; uncertain attribution is a `WARNING` with evidence stills in
 `production/qa/text-safety/`; non-text shapes are `INFO`. The safe zone is the
 template margin, or `meta.json → outputs.platforms.<platform>.safe_zone` for a

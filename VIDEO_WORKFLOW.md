@@ -549,6 +549,28 @@ Frame: `.g-shot` (style `--shot-ar: <w> / <h>` = the image's native ratio) with 
 Call `MS.shot.place("#shot")` once to position overlays. Source files are never
 modified; overlays travel with zooms because they live inside `.g-canvas`.
 
+## World camera (optional)
+
+For a story that reads best as one continuous shot (a map, a street, a
+process you travel through), put the places of every scene on one world layer
+and move a camera across it with `lib/world.js` instead of cutting between
+cards. Load it after `lib/motion.js`. Full reference: `WORLD_CAMERA.md`.
+
+| Move | Call |
+|------|------|
+| mount (once) | `MS.world.mount(tl, "#world-view", {x, y, scale, origin})` |
+| glide | `MS.world.moveTo(tl, "#world-view", at, {x, y, scale, duration})` |
+| fast cut-like move | `MS.world.whipTo(tl, "#world-view", at, {x, y, scale})` |
+| frame one place | `MS.world.focus(tl, "#world-view", at, {target, fill})` |
+| fly through | `MS.world.dive(tl, "#world-view", at, {peak, toX, toY, toScale})` |
+| impact | `MS.world.shake(tl, "#world-view", at, {duration, amp})` |
+
+The review parser counts these calls as motion. Fixed UI that must not travel
+with the camera (a checklist, the chrome, captions) stays outside `#world-view`.
+A scene uses either this camera or `MS.camera.*`, never both (the build gate
+blocks `camera_mixed`). Text on the world layer fades and is withheld at the
+safe margin. Rules and a working example: `WORLD_CAMERA.md`.
+
 ## Layout signature and novelty (advisory)
 
 `python3 design/cli.py signature <project>` returns the ordered grammar ids

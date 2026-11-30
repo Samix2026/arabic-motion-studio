@@ -195,6 +195,44 @@ def resolve_annotations(raw: Iterable[Dict], fps: float) -> Tuple[List[Dict], Li
     return out, found
 
 
+# World-camera moves (lib/world.js) that are discontinuous by design. The camera
+# moves every element on the world layer at once, so each one is scoped to all
+# tracks ("*"). Smooth moves (moveTo, focus) are not annotated.
+WORLD_CAMERA_KINDS = {"world.whipTo": "whip", "world.dive": "whip", "world.shake": "impact"}
+
+
+def world_camera_discontinuities(events: Iterable[Tuple[str, float, float]]) -> List[Dict]:
+    """(helper path, start s, duration s) of parsed MS.world.* calls -> spec-style
+    ``discontinuities`` entries, marked as derived."""
+    out = []
+    for path, start, duration in events:
+        kind = WORLD_CAMERA_KINDS.get(path)
+        if kind is None:
+            continue
+        out.append({"kind": kind, "times": [round(start, 3), round(start + max(duration, 0.0), 3)],
+                    "property": "*", "note": "derived from MS.%s at %.2fs" % (path, start)})
+    return out
+
+
+def camera_mix_findings(scenes: Iterable, events: Iterable) -> List[Dict]:
+    """A scene drives either the scene camera (lib/motion.js MS.camera.*) or the
+    world camera (lib/world.js MS.world.*), never both: the two transforms stack
+    and neither move can be framed on its own. ERROR per offending scene.
+    ``scenes``: objects with id/start/end; ``events``: objects with source/start."""
+    events = list(events)
+    out = []
+    for sc in scenes:
+        inside = [e for e in events if sc.start <= e.start < sc.end]
+        cam = sorted({e.source.split(":", 1)[1] for e in inside if e.source.startswith("helper:camera.")})
+        world = sorted({e.source.split(":", 1)[1] for e in inside if e.source.startswith("helper:world.")})
+        if cam and world:
+            out.append(finding(ERROR, "camera_mixed",
+                               "scene uses both the scene camera (%s) and the world camera (%s); "
+                               "move the view with MS.world.moveTo/focus instead of MS.camera.*"
+                               % (", ".join(cam), ", ".join(world)), source="build", scene=sc.id))
+    return out
+
+
 def _annotation_for(annotations, name: str, frame: int, check: str) -> Optional[Dict]:
     for a in annotations:
         if check in a["suppress"] and a["lo"] <= frame <= a["hi"] and fnmatch.fnmatchcase(name, a["pattern"]):
