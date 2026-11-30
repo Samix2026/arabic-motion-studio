@@ -90,7 +90,7 @@
       data-width="1080"
       data-height="1920"
     >
-      <!-- 1 — kinetic_word · hook (60% revealed at frame 0) -->
+      <!-- 1 — kinetic_word · hook (first three words at frame 0) -->
       <section id="p1" class="clip g-scene" data-grammar="kinetic_word" data-variant="stack" data-beat-kind="hook" data-start="0" data-duration="4.5" data-track-index="1">
         <div class="g">
           <p id="p1w" class="t-display g-words">
@@ -178,8 +178,8 @@
       tl.fromTo("#chromeTop", { opacity: 0.5 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0);
       tl.fromTo("#chromeBottom", { opacity: 0.5 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0);
 
-      // 1 kinetic_word — hook already 60% revealed at frame 0
-      MS.enter.maskReveal(tl, "#p1w", 0, { start: 0.6, duration: 0.8 });
+      // 1 kinetic_word — hook: three whole words at frame 0, the rest build in reading order
+      MS.enter.wordReveal(tl, "#p1w .w", 0.2, { start: 3 });
       MS.enter.rtlSlide(tl, "#p1s", 0.6, { distance: 60 });
 
       // 2 full_bleed_media — hard cut in, slow push-in

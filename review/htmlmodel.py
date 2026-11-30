@@ -352,6 +352,7 @@ _MOTION_HELPERS = {
     "enter.rtlSlide":     (1, 2, 0.7, 0.0, None),
     "enter.maskReveal":   (1, 2, 0.8, 0.0, None),
     "enter.staggerBuild": (1, 2, 0.5, 0.14, None),
+    "enter.wordReveal":   (1, 2, 0.4, 0.12, None),
     "enter.lineDraw":     (1, 2, 0.6, 0.0, None),
     "enter.hardCut":      (1, 2, 0.0, 0.0, None),
     "exit.fadeOut":       (1, 2, 0.35, 0.0, None),

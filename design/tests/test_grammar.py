@@ -246,6 +246,23 @@ class TestNovelty(unittest.TestCase):
         self.assertEqual([], res["advisories"])
 
 
+class TestWordReveal(unittest.TestCase):
+    """Text hooks at frame 0 show whole words; nothing on text rests on a partial clip."""
+
+    def test_word_reveal_never_clips(self):
+        js = _read(os.path.join(LIB, "motion.js"))
+        body = re.search(r"wordReveal: function \(tl, targets, at, o\) \{(.*?)\n    \},", js, re.S).group(1)
+        self.assertNotIn("clip", body)
+        self.assertIn("opacity: 0", body)
+        self.assertIn('stagger: opt(o, "stagger", 0.12)', body)
+
+    def test_shipped_hooks_do_not_start_a_text_wipe_partly_open(self):
+        from review import text_safety
+        for demo in list(DEMOS.values()) + [os.path.join(_ROOT, "templates", "business-learning-ar", "starter")]:
+            errors = [f for f in text_safety.static_findings(demo) if f["code"] == "text_clip_reveal"]
+            self.assertEqual([], errors, demo)
+
+
 class TestChoreographySafety(unittest.TestCase):
     def test_motion_runtime_never_touches_pixels_network_or_clocks(self):
         js = _read(os.path.join(LIB, "motion.js"))

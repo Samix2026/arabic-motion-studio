@@ -38,11 +38,25 @@
           stagger: opt(o, "stagger", 0) }, at);
     },
     // RTL wipe: the left inset shrinks, so the reveal travels right -> left.
-    // o.start (0..1) = share already revealed at `at` (frame-0 hooks use > 0).
+    // o.start (0..1) = share already revealed at `at`. Keep 0 for text: a partly
+    // open wipe rests on cut words (post-render text safety blocks it). For a
+    // text hook that must show at frame 0, use wordReveal instead.
     maskReveal: function (tl, target, at, o) {
       var hidden = Math.round((1 - opt(o, "start", 0)) * 100);
       tl.fromTo(target, { clipPath: "inset(0% 0% 0% " + hidden + "%)" },
         { clipPath: "inset(0% 0% 0% 0%)", duration: opt(o, "duration", 0.8), ease: opt(o, "ease", "power3.out") }, at);
+    },
+    // whole words appear one by one in DOM (reading) order; targets = the word
+    // elements (e.g. "#h .w"). o.start = words already visible at `at` (frame-0
+    // hooks use > 0). No word is ever cut: only opacity and a small rise.
+    wordReveal: function (tl, targets, at, o) {
+      var words = list(targets), shown = opt(o, "start", 0);
+      if (shown > 0 && shown < 1) shown = Math.round(shown * words.length);
+      var hidden = words.slice(shown);
+      if (!hidden.length) return;
+      tl.fromTo(hidden, { opacity: 0, y: opt(o, "distance", 14) },
+        { opacity: 1, y: 0, duration: opt(o, "duration", 0.4), ease: opt(o, "ease", "power2.out"),
+          stagger: opt(o, "stagger", 0.12) }, at);
     },
     // items appear one by one in DOM order (= reading order in RTL markup)
     staggerBuild: function (tl, targets, at, o) {

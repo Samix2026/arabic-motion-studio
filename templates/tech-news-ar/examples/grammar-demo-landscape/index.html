@@ -202,9 +202,9 @@
       tl.fromTo("#chromeTop", { opacity: 0.5 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0);
       tl.fromTo("#chromeBottom", { opacity: 0.5 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, 0);
 
-      // 1 full_bleed_media — media visible at frame 0, headline 65% revealed
+      // 1 full_bleed_media — media visible at frame 0, headline wipes in from fully hidden
       MS.camera.pushIn(tl, "#s1media img", 0, 5, { scale: 1.07 });
-      MS.enter.maskReveal(tl, "#s1h", 0, { start: 0.65, duration: 0.7 });
+      MS.enter.maskReveal(tl, "#s1h", 0.15, { duration: 0.7 });
       MS.enter.rtlSlide(tl, "#s1s", 0.35, { distance: 60 });
 
       // 2 quote_or_statement

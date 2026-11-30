@@ -17,7 +17,8 @@
   "motions": {
     "fade_scale": { "role": ["entry"], "js": "MS.enter.fadeScale", "description": "Opacity 0 to 1 with scale 0.96 to 1. Quiet default for media and stats." },
     "rtl_slide": { "role": ["entry"], "js": "MS.enter.rtlSlide", "description": "Enters from the right (+x), the Arabic reading start. Text blocks and columns." },
-    "mask_reveal": { "role": ["entry"], "js": "MS.enter.maskReveal", "description": "clip-path wipe revealing right to left. May start partly revealed so a hook is visible at frame 0." },
+    "mask_reveal": { "role": ["entry"], "js": "MS.enter.maskReveal", "description": "clip-path wipe revealing right to left. On text start fully hidden; for a text hook at frame 0 use word_reveal." },
+    "word_reveal": { "role": ["entry"], "js": "MS.enter.wordReveal", "description": "Whole words appear one by one in reading order; may start with words already visible so a text hook shows at frame 0 without cut words." },
     "stagger_build": { "role": ["entry"], "js": "MS.enter.staggerBuild", "description": "Items appear one by one in DOM (reading) order." },
     "line_draw": { "role": ["entry"], "js": "MS.enter.lineDraw", "description": "Rules, dividers and connectors draw from the right (or top for vertical rules)." },
     "hard_cut": { "role": ["entry", "exit"], "js": "MS.enter.hardCut", "description": "No transition. The clip boundary is the cut." },
@@ -94,7 +95,7 @@
       "rtl": "Words build in reading order starting at the right. Never reorder words for animation.",
       "variants": ["line", "stack"],
       "formats": ["portrait", "landscape"],
-      "entry": ["stagger_build", "mask_reveal"],
+      "entry": ["stagger_build", "mask_reveal", "word_reveal"],
       "exit": ["fade_out", "mask_out"],
       "camera": [],
       "callouts": [],

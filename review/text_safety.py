@@ -287,7 +287,7 @@ def static_findings(project_dir: str, html_path: Optional[str] = None) -> List[D
             if kind == "enter.maskReveal" and 0 < start < 1:
                 add("text_clip_reveal", ERROR, where,
                     "MS mask reveal with start %.2f: the text rests %d%% revealed (cut words) from the scene's "
-                    "first frame until the wipe runs; reveal whole words instead, or start fully hidden"
+                    "first frame until the wipe runs; use MS.enter.wordReveal (whole words), or start fully hidden"
                     % (start, round(start * 100)))
             else:
                 add("text_clip_transient", WARNING, where,

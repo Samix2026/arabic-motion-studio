@@ -93,8 +93,8 @@
       <section id="s1" class="clip g-scene" data-grammar="process_flow" data-variant="line" data-beat-kind="process" data-start="0" data-duration="5" data-track-index="1">
         <div class="g">
           <div class="pf-copy" id="s1copy">
-            <h2 class="t-headline">العمل يتدفق دون توقف</h2>
-            <p class="t-secondary">الطلبات تدخل وتخرج بالسرعة نفسها</p>
+            <h2 class="t-headline"><span class="w">العمل</span> <span class="w">يتدفق</span> <span class="w">دون</span> <span class="w">توقف</span></h2>
+            <p class="t-secondary"><span class="w">الطلبات</span> <span class="w">تدخل</span> <span class="w">وتخرج</span> <span class="w">بالسرعة</span> <span class="w">نفسها</span></p>
           </div>
           <div class="pf-stage" id="s1stage" data-state="neutral">
             <div class="pf-nodes">
@@ -198,7 +198,7 @@
 
       // 1 line · neutral — input pace equals service pace: nothing waits
       MS.flow.place("#s1stage");
-      MS.enter.maskReveal(tl, "#s1copy", 0, { start: 0.6, duration: 0.8 });
+      MS.enter.wordReveal(tl, "#s1copy .w", 0.2, { start: 4 });  // headline whole at frame 0, subline builds
       MS.enter.staggerBuild(tl, "#s1stage .pf-node", 0.1, { stagger: 0.12 });
       MS.enter.lineDraw(tl, "#s1stage .pf-link", 0.35);
       MS.enter.fadeScale(tl, "#s1counters", 0.5);
