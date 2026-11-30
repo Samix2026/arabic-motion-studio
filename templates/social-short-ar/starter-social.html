@@ -1,0 +1,214 @@
+<!doctype html>
+<!--
+  Motion Studio social starter — TikTok / Instagram Reels, 1080x1920 (9:16), 30 fps,
+  Arabic RTL. Read templates/social-short-ar/README.md.
+
+  Technical foundation only. Every scene is designed from storyboard.md (Hook,
+  Duration, SEE / DOES / READ) and is replaced, not filled in.
+
+  - Publisher: meta.json → publisher names a profile folder assets/brand/<id>/ (its
+    brand.json, logos, fonts and SHA256SUMS). The shipped example-publisher is a
+    neutral placeholder: copy it to your own id and replace logos, tokens and handle.
+  - Font: the publisher's font (example-publisher: Alexandria, assets/fonts/, OFL).
+    meta.json production.typography must name it.
+  - brand:start…brand:end    = the SUBJECT identity (tools/apply-brand.py <profile> index.html).
+  - publisher:start…end      = the publisher (tools/apply-brand.py
+                               assets/brand/<id>/brand.json index.html --as publisher).
+    Publisher elements (.pub-*) use only --pub-*.
+  - Text and chrome stay inside the platform safe zone (lib/social.css --safe-*).
+  - The hook is visual and visible at frame 0; it lands by 2.0 s. No logo, lockup or intro
+    card before 2.0 s. Markers (each with an id): data-hook-visual on what carries the hook,
+    data-hook-line on the hook line, data-brand-logo on every publisher logo <img>.
+  - Default length 25 s (preferred 15–30 s, max 30 s). Never pad, never rush.
+-->
+<html lang="ar" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>[[عنوان الفيديو]]</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="lib/motion.js"></script>
+    <link rel="stylesheet" href="lib/type.css" />
+    <link rel="stylesheet" href="lib/grammar.css" />
+    <link rel="stylesheet" href="lib/social.css" />
+    <style>
+      /* Publisher font: Alexandria (example-publisher; OFL — assets/fonts/OFL-Alexandria.txt). Keep inline. */
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+      }
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      :root {
+        --ms-font: "Alexandria", sans-serif;
+        /* brand:start — the subject profile (example-publisher for the publisher's own content) */
+  --brand-primary: #1F2933;
+  --brand-secondary: #66707A;
+  --brand-background: #F5F5F2;
+  --brand-background-gradient: #F5F5F2;
+  --brand-surface: #FFFFFF;
+  --brand-text: #1F2933;
+  --brand-muted: #66707A;
+  --brand-accent-gradient: #2F6FED;
+  --brand-border-color: #D9DCE1;
+  --brand-border-width: 2px;
+  --brand-border-style: solid;
+  --brand-radius: 0px;
+  --brand-gap: 40px;
+  --brand-image-fit: cover;
+  --brand-image-position: center;
+  --brand-image-scale: 1;
+  --brand-headline-weight: 600;
+  --brand-headline-tracking: 0;
+  --brand-highlight-color: #2F6FED;
+  --brand-credit-color: #66707A;
+  --brand-progress-fill: #1F2933;
+  --brand-dark-background: #111820;
+  --brand-dark-surface: #1F2933;
+  --brand-dark-text: #FFFFFF;
+  --brand-dark-muted: #9AA5B1;
+  --brand-dark-border-color: #33404D;
+  --brand-palette-1: #1F2933;
+  --brand-palette-2: #F5F5F2;
+  --brand-palette-3: #2F6FED;
+  --brand-palette-4: #111820;
+  --brand-palette-5: #9AA5B1;
+  --brand-palette-6: #D9DCE1;
+        /* brand:end */
+        /* publisher:start — assets/brand/<publisher>/brand.json --as publisher (do not edit by hand) */
+  --pub-primary: #1F2933;
+  --pub-secondary: #66707A;
+  --pub-background: #F5F5F2;
+  --pub-background-gradient: #F5F5F2;
+  --pub-surface: #FFFFFF;
+  --pub-text: #1F2933;
+  --pub-muted: #66707A;
+  --pub-accent-gradient: #2F6FED;
+  --pub-border-color: #D9DCE1;
+  --pub-border-width: 2px;
+  --pub-border-style: solid;
+  --pub-radius: 0px;
+  --pub-gap: 40px;
+  --pub-image-fit: cover;
+  --pub-image-position: center;
+  --pub-image-scale: 1;
+  --pub-headline-weight: 600;
+  --pub-headline-tracking: 0;
+  --pub-highlight-color: #2F6FED;
+  --pub-credit-color: #66707A;
+  --pub-progress-fill: #1F2933;
+  --pub-dark-background: #111820;
+  --pub-dark-surface: #1F2933;
+  --pub-dark-text: #FFFFFF;
+  --pub-dark-muted: #9AA5B1;
+  --pub-dark-border-color: #33404D;
+  --pub-palette-1: #1F2933;
+  --pub-palette-2: #F5F5F2;
+  --pub-palette-3: #2F6FED;
+  --pub-palette-4: #111820;
+  --pub-palette-5: #9AA5B1;
+  --pub-palette-6: #D9DCE1;
+        /* publisher:end */
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--brand-background);
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        font-family: var(--ms-font);
+        background: var(--brand-background-gradient, var(--brand-background));
+      }
+      /* Scene-specific CSS for this video's visual objects goes here. */
+      #s1obj {
+        position: absolute;
+        left: var(--safe-left);
+        right: var(--safe-right);
+        top: 760px;
+        height: 360px;
+        border-radius: var(--brand-radius);
+        border: var(--brand-border-width) var(--brand-border-style) var(--brand-primary);
+        background: var(--brand-surface);
+        transform-origin: right center;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-format="portrait"
+      data-profile="social-short"
+      data-start="0"
+      data-duration="25"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <!--
+        HOOK (0 s). Replace with the storyboard's Hook: a visual at frame 0, landed by 2.0 s.
+        SEE:  [[footage, product, object or data on screen at 0.0 s]]
+        DOES: [[the motion that creates the question or stake]]
+        READ: [[hook line, <= 9 words, or none]]
+      -->
+      <section id="s1" class="clip g-scene" data-visual="object" data-start="0" data-duration="22.5" data-track-index="1">
+        <div id="s1obj" data-object data-hook-visual></div>
+        <div class="g">
+          <p id="s1cap" class="t-headline" data-hook-line>[[سطر الخطاف]]</p>
+        </div>
+      </section>
+
+      <!-- Optional publisher end card (<= 2.5 s). Delete when the brief says "End card: none". -->
+      <section id="end" class="clip" data-visual="object" data-start="22.5" data-duration="2.5" data-track-index="2">
+        <div class="pub-endcard" data-object>
+          <img id="endLockup" class="pub-lockup" data-brand-logo src="assets/brand/lockup-horizontal-1024.png" alt="شعار الناشر" />
+          <p class="pub-cta">[[احجز جلسة]]</p>
+          <p id="endHandle" class="pub-handle">@your_handle</p>
+        </div>
+      </section>
+
+      <div class="g-chrome-bottom" id="chromeBottom">
+        <span class="t-credit">المصدر: [[الناشر]]</span>
+        <span id="chromeHandle" class="t-handle">@your_handle</span>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // chrome (publisher handle) is fully on screen from frame 0: no fade-in
+
+      // hook: object and line are visible at frame 0 (Frame-0 rule) and land by 2.0 s
+      tl.fromTo("#s1obj", { scaleX: 0.6 }, { scaleX: 1, duration: 1.6, ease: "power2.inOut" }, 0);
+      tl.fromTo("#s1cap", { opacity: 0.6, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.8, ease: "power2.out" }, 0);
+
+      // end card: it carries its own handle, so the chrome steps aside;
+      // the lockup animates only as a whole (opacity, uniform scale >= 0.96)
+      tl.to("#chromeBottom", { opacity: 0, duration: 0.3, ease: "power2.out" }, 22.5);
+      tl.fromTo("#endLockup", { opacity: 0.4, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power2.out" }, 22.5);
+
+      MS.applyReviewAttributes(tl);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

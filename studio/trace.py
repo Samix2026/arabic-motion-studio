@@ -7,9 +7,10 @@ public ``@hyperframes/producer`` package installed OUT of the repository, in
 (``studio/cli.py trace --install``); nothing is added to the project.
 
 The trace is cached in ``<project>/production/trace.json`` and bound to the
-composition hash (+ fps, size, declared selectors). A changed composition makes
-it stale; a stale trace is never used. Failure is explicit: callers get
-``status`` ``unavailable``/``failed`` with a reason, never an empty success.
+composition hash, sampling parameters (fps, size, declared selectors) and the
+media content fingerprint. A changed composition or media makes it stale; a
+stale trace is never used. Failure is explicit: callers get ``status``
+``unavailable``/``failed`` with a reason, never an empty success.
 """
 
 from __future__ import annotations
@@ -22,13 +23,14 @@ import shutil
 import subprocess
 import tempfile
 import time
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from studio import prerender
 
-SCHEMA = 1
+SCHEMA = 3   # 2: `boxes` (rendered geometry) for text attribution; 3: `canvas_items` (canvas text)
 ADAPTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hf_trace.mjs")
 _PIN = re.compile(r"hyperframes@(\d+\.\d+\.\d+)")
+_BOX_TRACK = re.compile(r"^(.+)\.box\.([xywh])$")
 # Known-good HyperFrames runtime: what every template/example/starter pins and
 # what is used when a project pins nothing. Upgrading is an explicit maintenance
 # action (README "HyperFrames version policy").
@@ -122,10 +124,20 @@ def trace_path(project_dir: str) -> str:
     return os.path.join(project_dir, "production", "trace.json")
 
 
-def cache_key(project_dir: str, ctx: Dict, selectors: Dict) -> str:
+def _media_fingerprint(project_dir: str) -> str:
+    # Lazy import: studio.production imports this module at load time.
+    from studio.production import media_fingerprint
+
+    return media_fingerprint(project_dir)
+
+
+def cache_key(project_dir: str, ctx: Dict, selectors: Dict,
+              media_fingerprint: Optional[str] = None) -> str:
+    if media_fingerprint is None:
+        media_fingerprint = _media_fingerprint(project_dir)
     blob = json.dumps({"hash": composition_hash(project_dir), "fps": ctx["fps"],
                        "w": ctx["width"], "h": ctx["height"], "selectors": selectors,
-                       "schema": SCHEMA}, sort_keys=True)
+                       "media": media_fingerprint, "schema": SCHEMA}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -145,15 +157,27 @@ def normalize(raw: Dict) -> Dict:
     the validator needs to know when an element is invisible.
     """
     tracks = {}
+    boxes: Dict[str, Dict[str, List]] = {}
     for name, dense in raw["tracks"].items():
         if name.endswith(".rotation"):
             dense = _unwrap(dense)
         keep = name.endswith(".alpha") or len({json.dumps(v) for v in dense}) > 1
         if keep:
             tracks[name] = prerender.compress(dense)
+        # Rendered boxes are kept even when constant: text attribution needs the
+        # geometry of static text (review/text_safety.py). Validators never read this.
+        box = _BOX_TRACK.match(name)
+        if box:
+            boxes.setdefault(box.group(1), {})[box.group(2)] = prerender.compress(dense)
+    # Canvas items (styles/lib/canvas-text.js) are kept apart from `tracks`:
+    # motion validators never read them, only text-safety attribution does.
+    canvas_items = {}
+    for key, it in (raw.get("canvas_items") or {}).items():
+        canvas_items[key] = {"kind": it.get("kind", "text"), "scene": it.get("scene"),
+                             **{p: prerender.compress(it[p]) for p in ("x", "y", "w", "h", "alpha", "paint")}}
     return {"fps": raw["fps"], "frames": raw["frames"], "duration": raw["duration"],
             "width": raw["width"], "height": raw["height"], "elements": raw["elements"],
-            "truncated": raw["truncated"], "tracks": tracks,
+            "truncated": raw["truncated"], "tracks": tracks, "boxes": boxes, "canvas_items": canvas_items,
             "stage_visible": raw["stage_visible"], "reseek_mismatches": raw["reseek_mismatches"],
             "reseek_invisible": raw.get("reseek_invisible", 0), "reseek_overflow": raw.get("reseek_overflow", 0),
             "adapter_timing_ms": raw.get("timing_ms"),
@@ -202,14 +226,20 @@ def run_trace(project_dir: str, ctx: Dict, selectors: Dict, version: str,
 
 
 def get_trace(project_dir: str, ctx: Dict, selectors: Optional[Dict] = None,
-              refresh: bool = False) -> Dict:
+              refresh: bool = False, media_fingerprint: Optional[str] = None) -> Dict:
     """Cached-or-fresh trace. Returns {status, reason, trace, seconds}.
+
+    The cache is bound to the composition, the sampling parameters and the media
+    content fingerprint: replacing an image/font/audio file forces a re-trace,
+    because intrinsic dimensions and font metrics change rendered geometry.
 
     status: ``cached`` | ``traced`` | ``unavailable`` | ``failed``. Only the
     first two carry a trace.
     """
     selectors = selectors or {}
-    key = cache_key(project_dir, ctx, selectors)
+    if media_fingerprint is None:
+        media_fingerprint = _media_fingerprint(project_dir)
+    key = cache_key(project_dir, ctx, selectors, media_fingerprint=media_fingerprint)
     if not refresh:
         doc = load_cached(project_dir, key)
         if doc:
@@ -230,7 +260,8 @@ def get_trace(project_dir: str, ctx: Dict, selectors: Optional[Dict] = None,
     doc = normalize(raw)
     doc.update({"schema": SCHEMA, "source": "browser-trace", "adapter": "studio/hf_trace.mjs",
                 "hyperframes_version": avail["version"], "cache_key": key,
-                "composition_hash": composition_hash(project_dir), "trace_seconds": seconds})
+                "composition_hash": composition_hash(project_dir),
+                "media_fingerprint": media_fingerprint, "trace_seconds": seconds})
     os.makedirs(os.path.dirname(trace_path(project_dir)), exist_ok=True)
     tmp = trace_path(project_dir) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:

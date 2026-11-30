@@ -16,8 +16,14 @@
 //          --out trace.raw.json [--selectors JSON] [--max-elements N] [--chunk N]
 // Env:   MS_TRACE_NODE_MODULES — node_modules dir holding @hyperframes/producer + core.
 // Output: {ok, duration, fps, frames, elements, tracks{key.prop:[v per frame]},
+//          canvas_items{id:{kind, scene, x,y,w,h,alpha,paint:[v per frame]}},
 //          stage_visible[], reseek_mismatches[] (visible only), reseek_invisible,
 //          reseek_overflow, truncated, timing_ms}
+// Canvas items: a canvas style engine (styles/lib/canvas-text.js) publishes what
+// it drew on each canvas listed in window.__msCanvasLayers (canvas.__msItems:
+// [id, kind, paint, x, y, w, h, alpha] in canvas pixels). They are mapped to stage
+// pixels here and kept apart from `tracks`, so motion validators never read them;
+// only text-safety attribution does.
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -151,7 +157,17 @@ try {
             && r.bottom > rr.top && r.top < rr.bottom) visible++;
       }
       const probe = typeof window.__msTrace === "function" ? window.__msTrace(f / fps) : null;
-      return { f, rows, visible, probe };
+      const canvas = [];
+      (window.__msCanvasLayers ?? []).forEach((c, li) => {
+        if (!c.isConnected || !c.width || !c.height) return;
+        const r = c.getBoundingClientRect(), sx = r.width / c.width, sy = r.height / c.height, a = alphaOf(c);
+        const scene = c.closest(".clip")?.id ?? null;
+        for (const it of c.__msItems ?? []) {
+          canvas.push([(li ? li + ":" : "") + it[0], it[1], scene, r.left - rr.left + it[3] * sx, r.top - rr.top + it[4] * sy,
+            it[5] * sx, it[6] * sy, it[7] * a, it[2]].map((v) => (typeof v === "number" ? r6(v) : v)));
+        }
+      });
+      return { f, rows, visible, probe, canvas };
     });
   }, frameList, fps);
 
@@ -161,6 +177,18 @@ try {
   const stageVisible = new Array(frames);
   const put = (name, f, v) => { (tracks[name] ??= new Array(frames).fill(null))[f] = v; };
   const forward = [];
+  const CPROPS = ["x", "y", "w", "h", "alpha", "paint"];
+  const canvasItems = {};
+  const forwardCanvas = [];
+  const putCanvas = (f, row) => {
+    const seen = {};
+    for (const [id, kind, scene, ...vals] of row) {
+      const it = (canvasItems[id] ??= { kind, scene, ...Object.fromEntries(CPROPS.map((p) => [p, new Array(frames).fill(0)])) });
+      CPROPS.forEach((p, i) => { it[p][f] = vals[i]; });
+      seen[id] = vals;
+    }
+    forwardCanvas[f] = seen;
+  };
   for (let s = 0; s < frames; s += chunk) {
     const list = [];
     for (let f = s; f < Math.min(frames, s + chunk); f++) list.push(f);
@@ -169,6 +197,7 @@ try {
       stageVisible[row.f] = row.visible;
       row.rows.forEach((vals, i) => vals.forEach((v, p) => put(`${elements.meta[i].key}.${PROPS[p]}`, row.f, v)));
       for (const [k, v] of Object.entries(row.probe ?? {})) put(`probe.${k}`, row.f, Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v));
+      putCanvas(row.f, row.canvas);
     }
   }
   const tSample = Date.now();
@@ -193,13 +222,26 @@ try {
             reseek: v, alpha });
         } else visibleOverflow++;
       }));
+      // canvas items: same rule, keyed by item id (absent = not drawn)
+      const now = Object.fromEntries(row.canvas.map(([id, , , ...vals]) => [id, vals]));
+      const before = forwardCanvas[row.f] ?? {};
+      for (const id of new Set([...Object.keys(now), ...Object.keys(before)])) {
+        const a = before[id] ?? [0, 0, 0, 0, 0, 0], b = now[id] ?? [0, 0, 0, 0, 0, 0];
+        CPROPS.forEach((p, i) => {
+          if (a[i] === b[i] || Math.abs(a[i] - b[i]) <= 0.01) return;
+          if (!(a[4] > 0.01 || b[4] > 0.01)) { invisibleMismatches++; return; }
+          if (reseekMismatches.length < 500) {
+            reseekMismatches.push({ frame: row.f, track: `canvas:${id}.${p}`, forward: a[i], reseek: b[i], alpha: [a[4], b[4]] });
+          } else visibleOverflow++;
+        });
+      }
     }
   }
 
   writeFileSync(out, JSON.stringify({
     ok: true, duration, fps, frames, width, height,
     elements: elements.meta, truncated: Math.max(0, elements.total - elements.meta.length),
-    tracks, stage_visible: stageVisible, reseek_mismatches: reseekMismatches,
+    tracks, canvas_items: canvasItems, stage_visible: stageVisible, reseek_mismatches: reseekMismatches,
     reseek_invisible: invisibleMismatches, reseek_overflow: visibleOverflow,
     timing_ms: { init: tReady - t0, sample: tSample - tReady, reseek: Date.now() - tSample },
   }));

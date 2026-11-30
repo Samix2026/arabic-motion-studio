@@ -37,6 +37,8 @@ when its trigger applies:
 | Automated review, proposals, the optional visual critic | `AI_REVIEW.md` |
 | Scoring and the run record at run closure | `QUALITY_SCORE.md`, `RUN_METRICS.md` |
 | After publishing: retention and cleanup | `WORKFLOW_REFERENCE.md` §Published project retention policy, `CLEANUP.md` |
+| A TikTok / Instagram Reels short (`meta.json` → `"profile": "social-short"`) | `templates/social-short-ar/README.md` |
+| The story is a small business's numbers (margins, costs, commissions) or a trend in real public data | `styles/README.md`, then the style's `STYLE.md` |
 
 ## The only four inputs
 
@@ -447,9 +449,12 @@ a centered column in the middle third.
 
 The first frame must show meaningful content — media, the hook headline, or a
 visual hook — not an empty or near-black frame, and no long fade from black.
-Starting a hook already partly revealed (`MS.enter.maskReveal(..., {start: 0.65})`)
-or with media visible and pushing in both satisfy it; the rule is about content,
-not a treatment. Measured on the render: content coverage ≥ 0.01 at 0s or by
+Starting a text hook with whole words already visible
+(`MS.enter.wordReveal(tl, "#h .w", 0.2, {start: 3})`) or with media visible and
+pushing in both satisfy it; the rule is about content, not a treatment. Never
+start a mask wipe partly open on text (`maskReveal` with `start` > 0): the first
+frame, which is the cover, rests on cut words, and post-render text safety
+blocks it. Measured on the render: content coverage ≥ 0.01 at 0s or by
 0.5s (`lib/type-scale.json` → `frame_zero`); review reports `frame_zero`.
 
 ## Scene grammar
@@ -485,13 +490,14 @@ on the right; real screenshots keep `direction: ltr` inside `.g-shot`.
 
 ## Motion grammar
 
-Ten motions, each grammar allows at most three entries and two exits:
+Eleven motions, each grammar allows at most three entries and two exits:
 
 | Motion | Role | Behavior |
 |--------|------|----------|
 | `fade_scale` | entry | opacity + scale 0.96→1 |
 | `rtl_slide` | entry | enters from the right (+x) |
-| `mask_reveal` | entry | clip-path wipe right→left; may start partly revealed |
+| `mask_reveal` | entry | clip-path wipe right→left; on text start fully hidden |
+| `word_reveal` | entry | whole words one by one in reading order; may start with words visible |
 | `stagger_build` | entry | items in DOM (reading) order |
 | `line_draw` | entry | rules draw from the right / top |
 | `hard_cut` | entry/exit | clip boundary is the cut |
@@ -502,6 +508,27 @@ Ten motions, each grammar allows at most three entries and two exits:
 `lib/motion.js` adds these to the one paused timeline (`MS.enter.*`, `MS.exit.*`,
 `MS.camera.pushIn`). It is deterministic (no random, clocks, async) and never
 contains a closing script tag (HyperFrames inlines the file).
+
+### Camera moves (`MS.camera.*`)
+
+Shot-level camera language for one scene, beyond `push_in`. A move animates the
+scene's `.camera` wrapper (put the scene's visual layers inside it; keep chrome and
+captions outside), never the Arabic text itself, so text sizes and safe zones do not
+move. Signature: `MS.camera.<move>(tl, scene, at, duration, { speed, ease, direction, … })`.
+
+| Move | What the frame does |
+|------|---------------------|
+| `pullBack` / `zoom` | scale out to neutral / scale in or out with no translate |
+| `dolly` | scale and translate toward a focus point (`focusX`, `focusY`) |
+| `pan` / `truck` | horizontal sweep (`direction`: left / right) |
+| `tilt` / `crane` | vertical sweep; crane adds a small scale |
+| `handheld` | seeded low-frequency wobble (`seed`, `amplitude`); repeatable |
+| `rackFocus` | blur moves from `from` to `to` inside the scene |
+| `crashZoom` | fast hard push; the loudest move |
+
+`speed` is `slow` (default), `medium` or `fast`; sizes are capped at +50% and sweeps
+at half the frame. `ease` defaults to an inertia curve (moving at both cuts). One
+primary move per scene, at most one secondary. Adapted from cinecode (MIT, `NOTICE`).
 
 ## Screenshot choreography
 

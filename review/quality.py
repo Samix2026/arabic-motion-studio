@@ -39,10 +39,16 @@ def _decision(total: float) -> str:
     return "do_not_publish"
 
 
+HOOK_REVIEW_STATUSES = ("approved", "rejected", "pending", "invalid")
+
+
 def score(breakdown: Dict[str, Optional[float]], visual: Optional[Dict] = None,
-          hard_fails: Iterable[Dict] = ()) -> Dict:
+          hard_fails: Iterable[Dict] = (), hook_review: Optional[str] = None) -> Dict:
     """breakdown: the six measured categories. visual: {"score", "source"} from
-    an independent review, or None. hard_fails: [{"reason", "basis"}]."""
+    an independent review, or None. hard_fails: [{"reason", "basis"}].
+    hook_review: for a social-short video, the human hook review status
+    (design/hook.py review_status); None for every other video. Only "approved"
+    lets a social video be ready to publish; "rejected" means do not publish."""
     for key in MEASURED_KEYS:
         value = breakdown.get(key)
         if not isinstance(value, (int, float)) or not (0 <= value <= MAXIMA[key]):
@@ -77,6 +83,14 @@ def score(breakdown: Dict[str, Optional[float]], visual: Optional[Dict] = None,
             decision = "minor_review_required"  # visual not independently reviewed
         status = "not_independently_reviewed"
 
+    if hook_review is not None:
+        if hook_review not in HOOK_REVIEW_STATUSES:
+            raise QualityError("hook_review must be one of %s" % (HOOK_REVIEW_STATUSES,))
+        if hook_review == "rejected":
+            decision = "do_not_publish"
+        elif hook_review != "approved" and decision == "ready_to_publish":
+            decision = "minor_review_required"  # social video: human hook review not approved
+
     hard = bool(fails)
     if hard:
         decision = "do_not_publish"
@@ -92,4 +106,5 @@ def score(breakdown: Dict[str, Optional[float]], visual: Optional[Dict] = None,
         "hard_fail_reasons": [hf.get("reason") for hf in fails],
         "decision": decision,
         "ready_to_publish": decision == "ready_to_publish",
+        "hook_review_status": hook_review,
     }

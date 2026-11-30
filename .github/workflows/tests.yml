@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            python: "3.9"
+            python: "3.10"
           - os: ubuntu-latest
             python: "3.13"
           - os: macos-latest
@@ -48,7 +48,7 @@ jobs:
       - name: Run test suites
         run: |
           failed=""
-          for d in studio design timing narration review costgate reference tools templates/tech-news-ar/tools; do
+          for d in studio design timing narration review costgate reference tools styles templates/tech-news-ar/tools; do
             python -m unittest discover -s "$d/tests" || failed="$failed $d"
           done
           if [ -n "$failed" ]; then echo "Failed suites:$failed"; exit 1; fi

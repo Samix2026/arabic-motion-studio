@@ -1,0 +1,63 @@
+{
+  "profile": "social-short",
+  "format": "portrait",
+  "narration": "required",
+  "narration_source": {
+    "mode": "my_voice",
+    "my_voice": {
+      "file": null
+    },
+    "elevenlabs": {
+      "voice": "Adeeb",
+      "voice_id": null,
+      "model": "eleven_v3",
+      "cost_gate": null,
+      "takes": []
+    }
+  },
+  "audio": {
+    "requested": true,
+    "voiceover": true,
+    "music": false,
+    "sfx": false
+  },
+  "production": {
+    "fps": 30,
+    "loudness_lufs": -16
+  },
+  "outputs": {
+    "master": {
+      "aspect_ratio": "9:16",
+      "resolution": "1080x1920",
+      "file": "renders/video.mp4"
+    },
+    "platforms": {
+      "tiktok": {
+        "enabled": true,
+        "duration": {
+          "target_s": 25,
+          "preferred_s": [
+            15,
+            30
+          ],
+          "max_s": 30,
+          "max_narration_wps": 2.8,
+          "source": "default policy; refine from TikTok/Instagram retention analytics"
+        },
+        "safe_zone": {
+          "top": 270,
+          "bottom": 672,
+          "left": 72,
+          "right": 150,
+          "status": "provisional",
+          "source": null,
+          "note": "Unverified. Meta 9:16 guidance as quoted by a secondary source (14% top / 35% bottom / 6% sides); plus an assumed 150 px TikTok right action rail. Set source (official URL + date) and status 'verified' after checking the official page."
+        },
+        "cover": {
+          "time_s": null,
+          "file": "renders/covers/tiktok.png"
+        }
+      }
+    }
+  }
+}

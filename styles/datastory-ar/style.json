@@ -1,0 +1,24 @@
+{
+  "slug": "datastory-ar",
+  "name_ar": "قصص البيانات",
+  "name_en": "Data Storytelling",
+  "engine": "starter/lib/datastory.js",
+  "global": "MSDataStory",
+  "starter": "starter",
+  "formats": [
+    "portrait"
+  ],
+  "uses": [
+    "التوظيف والتوطين",
+    "الأسعار والتضخم",
+    "أداء القطاعات",
+    "الاستثمار"
+  ],
+  "needs": [
+    "data_source"
+  ],
+  "note_px": 44,
+  "tick_px": 34,
+  "floor_px": 39,
+  "hook_max_s": 3.0
+}

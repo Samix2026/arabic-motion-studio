@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  datastory-ar starter — Data Storytelling (HyperFrames + GSAP + canvas)
+  ----------------------------------------------------------------------
+  The chart is drawn by lib/datastory.js from the story JSON below. Real data only:
+  data/series.json + data/source.json (publisher, URL, licence, retrieval date).
+  Numbers in notes and captions are placeholders filled from the series
+  ({v:YEAR}, {v1:YEAR}, {d:Y1:Y2}); never type a figure by hand.
+  Rules: styles/datastory-ar/STYLE.md.  Check:  python3 styles/cli.py check <project>
+-->
+<html lang="ar" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>قصة بيانات: مشاركة المرأة السعودية في سوق العمل</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+      }
+      @font-face {
+        font-family: "Alexandria";
+        src: url("assets/fonts/Alexandria-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: block;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      /* Handwritten notes only (Aref Ruqaa, SIL OFL 1.1, assets/fonts/OFL-ArefRuqaa.txt). Alexandria stays primary. */
+      @font-face {
+        font-family: "Aref Ruqaa";
+        src: url("assets/fonts/ArefRuqaa-Bold.ttf") format("truetype");
+        font-weight: 700;
+        font-display: block;
+      }
+      :root { --ms-font: "Alexandria"; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #f6f1e7; }
+      body { font-family: "Alexandria", sans-serif; }
+      #root { position: relative; width: 1080px; height: 1920px; }
+      #chart { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+      .font-warm { position: absolute; opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-format="portrait"
+      data-start="0"
+      data-duration="29"
+      data-fps="30"
+      data-width="1080"
+      data-height="1920"
+    >
+      <section id="s1" class="clip" data-visual="data" data-start="0" data-duration="29" data-track-index="1">
+        <canvas id="chart" width="1080" height="1920" data-object="chart"></canvas>
+        <span class="font-warm" style="font-family:'Alexandria';font-weight:800">ابت 0123</span>
+        <span class="font-warm" style="font-family:'Alexandria';font-weight:400">ابت 0123</span>
+        <span class="font-warm" style="font-family:'Aref Ruqaa';font-weight:700">ابت 0123</span>
+      </section>
+    </div>
+
+    <script type="application/json" id="ms-style-story">
+{
+  "style": "datastory-ar",
+  "duration": 29,
+  "data": "data/series.json",
+  "source": "data/source.json",
+  "headline": ["مشاركة المرأة السعودية", "في سوق العمل"],
+  "subtitle": "النساء 15 سنة فأكثر العاملات أو الباحثات عن عمل، %",
+  "axis": {"x": [1990, 2025], "y": [0, 40], "unit": "%", "y_ticks": [10, 20, 30, 40], "x_ticks": [1990, 2000, 2010, 2017, 2021]},
+  "series": [[1990, 15.024], [1991, 14.905], [1992, 14.975], [1993, 15.253], [1994, 15.526], [1995, 15.796], [1996, 16.064], [1997, 16.333], [1998, 16.602], [1999, 16.874], [2000, 16.389], [2001, 15.941], [2002, 15.793], [2003, 16.169], [2004, 16.576], [2005, 17.022], [2006, 17.519], [2007, 17.042], [2008, 16.739], [2009, 16.418], [2010, 17.628], [2011, 18.954], [2012, 19.758], [2013, 19.817], [2014, 20.278], [2015, 21.635], [2016, 22.866], [2017, 19.857], [2018, 21.824], [2019, 24.365], [2020, 29.308], [2021, 34.218], [2022, 34.098], [2023, 34.278], [2024, 33.305], [2025, 33.573]],
+  "axes_at": 3.2,
+  "marks": [{"from": 1990, "to": 2016, "start": 4.6, "step": 0.24}, {"from": 2017, "to": 2017, "start": 11.7}, {"from": 2018, "to": 2021, "at": [12.9, 13.6, 14.15, 14.6]}, {"from": 2022, "to": 2025, "start": 17.6, "step": 0.4}],
+  "emphasis": {"from": 2018, "to": 2021, "color": "red"},
+  "band": {"from": 2017, "to": 2021, "t": 14.9},
+  "notes": [{"year": 1990, "t": 4.9, "text": "{v:1990}% عام 1990", "color": "blue", "dx": 120, "dy": -130}, {"year": 2016, "t": 11.2, "text": "بعد 26 سنة: {v:2016}%", "color": "blue", "dx": -250, "dy": -190}, {"year": 2021, "t": 15.1, "text": "4 سنوات: من {v:2017}% إلى {v:2021}%", "color": "red", "dx": -130, "dy": -150}, {"year": 2025, "t": 19.4, "text": "ثم استقرت حول {v:2025}%", "color": "ink", "dx": -190, "dy": 300}],
+  "cold_open": {"until": 2.6, "rewind": 0.5, "state_at": 20.5, "camera": [525, 900, 1.15], "caption": "قفزت {d:2017:2021} نقطة في 4 سنوات"},
+  "captions": [[2.6, 11.1, "ربع قرن والنسبة تتحرك ببطء"], [11.3, 15.0, "ثم حدث شيء مختلف"], [15.1, 19.1, "قفزت {d:2017:2021} نقطة في 4 سنوات فقط"], [19.2, 23.2, "واستقرت بعدها حول {v:2025}%"], [23.4, 29.0, "سوق العمل تغير في 4 سنوات\nهل تغيرت خطتك؟"]],
+  "camera": [[2.6, 525, 900, 1.15], [3.6, 340, 1000, 1.55], [10.9, 640, 970, 1.55], [11.9, 690, 950, 1.55], [12.8, 720, 900, 1.75], [14.8, 760, 860, 1.75], [16.2, 525, 900, 1.15], [29, 525, 900, 1.15]],
+  "source_line": "المصدر: البنك الدولي، تقديرات منظمة العمل الدولية (SL.TLF.CACT.FE.ZS)، CC BY 4.0",
+  "handle": "@your_handle",
+  "handle_at": 24.0
+}
+    </script>
+    <script src="lib/canvas-text.js"></script>
+    <script src="lib/datastory.js"></script>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const story = JSON.parse(document.getElementById("ms-style-story").textContent);
+      const engine = MSDataStory.create(document.getElementById("chart"), story);
+      const tl = gsap.timeline({ paused: true });
+      MSDataStory.bind(tl, engine, story.duration);
+      document.fonts.ready.then(() => engine.render(tl.time()));
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

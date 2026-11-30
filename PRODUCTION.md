@@ -73,11 +73,17 @@ older version) and `NOT RUN`.
 - **WARN does not block** unless `policy.warnings_block` is true.
 - Every result is bound to the **production hash**: `index.html`,
   `hyperframes.json`, `package.json`, everything under `lib/` and
-  `compositions/`, referenced local scripts/styles, `meta.json` and
-  `spec.json`. Any edit makes earlier results `STALE`, so a fix always goes back
-  through validation (and, in strict mode, stills and both critics). It can
-  never inherit an approval. Media assets are outside the hash, so the render gate
-  re-checks that they exist every time.
+  `compositions/`, referenced local scripts/styles, `meta.json`, `spec.json`,
+  and the **content** of every file under `assets/` plus every local media file
+  (`img`/`video`/`audio`/font) that `index.html` or its stylesheets reference.
+  Any edit — including replacing an image at the same path — makes earlier
+  results `STALE`, so a fix always goes back through validation (and, in strict
+  mode, stills and both critics). It can never inherit an approval.
+- Media is hashed as streamed content, so its bytes (not its path or mtime)
+  decide freshness. The browser trace cache uses the same fingerprint, so a
+  media change also forces geometry to be re-sampled. A missing referenced asset
+  still fails the build gate; an existing asset that cannot be read stops the
+  pipeline instead of being skipped.
 - `production` reuses fresh `PASS`/`WARN` results for the current hash; `--rerun` forces them.
 
 | Stage | Checks | FAIL when |
@@ -89,8 +95,25 @@ older version) and `NOT RUN`.
 | Stills | snapshots rendered | snapshot failed |
 | Motion / Design critic (optional) | verdict recorded by the critic agent | strict mode only: verdict FAIL |
 | Render | render gate, then `hyperframes render -q high -f <fps>` | gate blocked or render failed |
-| Post-render QA | output against the brief | any ERROR |
+| Post-render QA | output against the brief; Arabic text safety (below) | any ERROR |
 | Audio | per audio policy | missing stream, clipping |
+
+**Arabic text safety (post-render QA).** `review/text_safety.py` checks the
+rendered frames: visible text outside the safe zone, text clipped at the frame
+edge, clip-path/mask reveals that cut glyphs, and Latin runs inside Arabic lines
+that are not isolated (`<bdi>`). Ink in the margin is attributed to an element
+through the browser trace (rendered boxes) and its text. Text a style engine
+draws on a canvas is attributed the same way: the engine publishes each item it
+drew (`styles/lib/canvas-text.js`) and the trace carries them as `canvas_items`
+(schema 3), kind `text`, `chrome` (a simulated window's own interface, `INFO`)
+or `shape`. Confirmed
+text is an `ERROR`; uncertain attribution is a `WARNING` with evidence stills in
+`production/qa/text-safety/`; non-text shapes are `INFO`. The safe zone is the
+template margin, or `meta.json → outputs.platforms.<platform>.safe_zone` for a
+social-short project (a provisional zone still blocks on text). In production an
+unusable trace (missing, malformed, stale composition or media, truncated,
+incomplete geometry) is a blocking `ERROR`: text safety never silently degrades.
+A `--no-trace` run therefore cannot pass post-render QA.
 
 ## The brief (`meta.json` → `production`, all optional)
 
@@ -242,9 +265,9 @@ x/y/w/h. It takes no screenshots, does no encoding and calls no critics.
   `~/.cache/motion-studio/hf-trace/<version>/` (override with
   `MOTION_STUDIO_TRACE_CACHE`). Nothing is added to the repository or the project.
 - **Cache:** `production/trace.json` is keyed to the composition hash plus fps,
-  size and selectors. Holds are compressed to their endpoints, which is lossless
-  under interpolation. A changed composition re-traces automatically; a stale
-  trace is never used.
+  size, selectors and the media content fingerprint. Holds are compressed to
+  their endpoints, which is lossless under interpolation. A changed composition
+  or media re-traces automatically; a stale trace is never used.
 - **Seek-order check:** after the forward pass, every 7th frame is re-seeked in
   reverse. Any visible difference is `seek_order_dependent`.
 - **Three.js and other canvas worlds:** expose `window.__msTrace = (t) => ({camX: …})`

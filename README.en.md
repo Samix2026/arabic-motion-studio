@@ -69,7 +69,7 @@ rather than one-off prompts — especially for Arabic content.
 
 | Need | Notes |
 |---|---|
-| Python 3.9+ | Standard library only; no `pip install`. Tested on 3.9, 3.11 and 3.14. |
+| Python 3.10+ | Standard library only; no `pip install`. CI tests 3.10 and 3.13 on Linux, and 3.13 on macOS and Windows. |
 | Node.js 22+ | Required by HyperFrames (`engines: node >=22` in the pinned package). Motion Studio itself was run on Node 26 only. |
 | FFmpeg + FFprobe | Rendering, QA, and some tests. |
 | Chrome | Used by HyperFrames to render. |
@@ -282,7 +282,7 @@ Topic documents: [`PRODUCTION.md`](PRODUCTION.md),
 ## Tests
 
 ```bash
-for d in studio design timing narration review costgate reference tools templates/tech-news-ar/tools; do
+for d in studio design timing narration review costgate reference tools styles templates/tech-news-ar/tools; do
   python3 -m unittest discover -s $d/tests || break
 done
 ```

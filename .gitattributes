@@ -1,0 +1,4 @@
+# Files under assets/brand are verified byte for byte against SHA256SUMS
+# (design/publisher.py). Never convert their line endings on checkout,
+# or Windows clones fail the hash check (git core.autocrlf).
+assets/brand/** -text

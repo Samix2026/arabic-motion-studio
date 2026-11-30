@@ -100,8 +100,7 @@ def run_stills(project) -> str:
     t0 = time.monotonic()
     ctx = P.context(project, brief, spec)
     val = _load_validation(project, phash)
-    tdoc = trace_mod.load_cached(project, trace_mod.cache_key(project, ctx, ((spec or {}).get("trace") or {})
-                                                              .get("selectors") or {}))
+    tdoc = trace_mod.load_cached(project, trace_mod.cache_key(project, ctx, P.trace_selectors(project, spec)))
     design = P.select_frames(ctx, spec, tdoc, val.get("findings", []), brief["policy"].get("stills", 6))
     motion = P.motion_strip_frames(ctx)
     base = os.path.join(P.prod_dir(project), "stills", P.pack_id(phash))
@@ -138,8 +137,7 @@ def run_critic_packs(project) -> Dict:
     if not os.path.isfile(base):
         raise SystemExit("critics: no stills for the current project state; run `stills` first")
     stills = P._read_json(base)
-    tdoc = trace_mod.load_cached(project, trace_mod.cache_key(project, ctx, ((spec or {}).get("trace") or {})
-                                                              .get("selectors") or {}))
+    tdoc = trace_mod.load_cached(project, trace_mod.cache_key(project, ctx, P.trace_selectors(project, spec)))
     packs = P.build_critic_packs(project, phash, brief, ctx, stills, _load_validation(project, phash), tdoc)
     state = P.load_state(project)
     for critic in ("motion", "design"):
@@ -183,8 +181,7 @@ def cmd_trace(args) -> int:
             return EXIT_BLOCKED
     brief, _, spec, _, _ = _setup(args.project)
     ctx = P.context(args.project, brief, spec)
-    res = trace_mod.get_trace(args.project, ctx, ((spec or {}).get("trace") or {}).get("selectors") or {},
-                              refresh=args.refresh)
+    res = trace_mod.get_trace(args.project, ctx, P.trace_selectors(args.project, spec), refresh=args.refresh)
     if not res["trace"]:
         print("Numeric trace: SKIPPED\nReason: %s" % res["reason"])
         return EXIT_BLOCKED
@@ -256,7 +253,7 @@ def run_qa(project, path=None) -> str:
     out = path or ((state["stages"].get("render") or {}).get("details") or {}).get("output") \
         or os.path.join(project, brief["delivery"]["file"])
     t0 = time.monotonic()
-    findings = P.qa(out, brief, ctx)
+    findings = P.qa(out, brief, ctx, project=project)
     _print_findings(findings)
     st = _record(project, "qa", findings, phash, brief["policy"], time.monotonic() - t0, extra={"output": out})
     if st == P.FAIL:
@@ -270,6 +267,30 @@ def run_qa(project, path=None) -> str:
 
 def cmd_qa(args) -> int:
     return EXIT_BLOCKED if run_qa(args.project, args.render) == P.FAIL else EXIT_OK
+
+
+def cmd_covers(args) -> int:
+    """Platform covers for a social-short project (renders/covers/)."""
+    from studio import platforms
+    res = platforms.covers(args.project)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return EXIT_OK if res["ok"] else EXIT_BLOCKED
+
+
+def cmd_social_preset(args) -> int:
+    """Merge platform presets into meta.json; values already present win."""
+    from studio import platforms
+    path = os.path.join(args.project, "meta.json")
+    try:
+        meta = platforms.apply_presets(platforms.meta_of(args.project), args.platforms, getattr(args, "publisher", None))
+    except ValueError as exc:
+        print("ERROR: %s" % exc)
+        return EXIT_BLOCKED
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    print("meta: %s <- presets %s" % (path, ", ".join(args.platforms)))
+    return EXIT_OK
 
 
 def cmd_report(args) -> int:
@@ -372,3 +393,8 @@ def register_subcommands(sub) -> None:
     p = add("qa", cmd_qa, "post-render QA + audio checks")
     p.add_argument("--render", help="explicit render path (default: the recorded render)")
     add("report", cmd_report, "print the production report")
+    add("covers", cmd_covers, "social-short: platform cover PNGs from the composition (renders/covers/)")
+    p = add("social-preset", cmd_social_preset, "social-short: merge platform presets into meta.json")
+    p.add_argument("platforms", nargs="+", help="preset names: tiktok, instagram_reels")
+    p.add_argument("--publisher", help="publisher profile id (assets/brand/<id>/): fills meta.json publisher "
+                   "and production.typography")

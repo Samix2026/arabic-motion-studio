@@ -85,7 +85,7 @@ only when the brief requests audio.
 - `lib/type.css` + `lib/type-scale.json` — typography system (per-format scale,
   safe zones, frame-0 rule).
 - `lib/grammars.json` + `lib/grammar.css` + `lib/motion.js` — 8 optional scene grammars,
-  10 motions, 6 screenshot-choreography treatments.
+  11 motions, 6 screenshot-choreography treatments.
 - `assets/fonts/` — Alexandria (variable, Arabic + Latin subsets) + `OFL-Alexandria.txt` (SIL OFL 1.1). Required family; enforced by `design/cli.py fonts` and the production build check.
 - `examples/grammar-demo-{landscape,portrait}/` — validated demo compositions.
 - `brands/` — JSON visual-identity profiles (`nvidia`, `anthropic`, `openai`,
