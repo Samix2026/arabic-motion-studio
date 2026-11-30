@@ -375,6 +375,56 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual([x["severity"] for x in out], ["WARNING"])
 
 
+def _canvas_doc(items):
+    """items: {id: (kind, (x, y, w, h), alpha, paint)} constant over time."""
+    ci = {}
+    for key, (kind, (x, y, w, h), a, paint) in items.items():
+        ci[key] = {"kind": kind, "scene": None, "x": [[0, x]], "y": [[0, y]], "w": [[0, w]],
+                   "h": [[0, h]], "alpha": [[0, a]], "paint": [[0, 1 if paint else 0]]}
+    return {"fps": FPS, "elements": [], "tracks": {}, "boxes": {}, "canvas_items": ci}
+
+
+class CanvasItemTests(unittest.TestCase):
+    """Text drawn on a canvas by a style engine is attributed like DOM text."""
+    PAGE = _page('<canvas id="c" width="1920" height="1080"></canvas>')
+
+    def codes(self, items, rects):
+        return [(x["severity"], x["code"], x["classification"], x["owners"])
+                for x in _attribute(self.PAGE, _canvas_doc(items), rects)]
+
+    def test_canvas_text_in_margin_is_error(self):
+        self.assertEqual(self.codes({"note:1990": ("text", (1850, 300, 60, 60), 1, False)}, [(1850, 300, 1900, 360)]),
+                         [("ERROR", "safe_margin", "text", ["canvas:note:1990"])])
+
+    def test_invisible_canvas_text_is_not_an_owner(self):
+        self.assertEqual(self.codes({"note": ("text", (1850, 300, 60, 60), 0, False)}, [(1850, 300, 1900, 360)]),
+                         [("WARNING", "safe_margin_unattributed", "unattributed", [])])
+
+    def test_declared_chrome_is_info(self):
+        self.assertEqual(self.codes({"row:3": ("chrome", (1850, 300, 60, 60), 1, False)}, [(1850, 300, 1900, 360)]),
+                         [("INFO", "safe_margin_chrome_excluded", "chrome", ["canvas:row:3"])])
+
+    def test_canvas_shape_is_info(self):
+        self.assertEqual(self.codes({"line:2000": ("shape", (1850, 300, 60, 60), 1, False)}, [(1850, 300, 1900, 360)])[0][:3],
+                         ("INFO", "safe_margin_shape_excluded", "shape"))
+
+    def test_text_sharing_ink_with_chrome_is_uncertain(self):
+        f = self.codes({"cell:A1": ("text", (1850, 300, 60, 60), 1, False),
+                        "row:1": ("chrome", (1850, 300, 60, 60), 1, False)}, [(1850, 300, 1900, 360)])
+        self.assertEqual(f[0][:3], ("WARNING", "safe_margin_uncertain", "uncertain"))
+
+    def test_painted_canvas_text_is_uncertain(self):
+        f = self.codes({"cell:B9": ("text", (1850, 300, 60, 60), 1, True)}, [(1850, 300, 1900, 360)])
+        self.assertEqual(f[0][:3], ("WARNING", "safe_margin_uncertain", "uncertain"))
+
+    def test_canvas_items_count_as_trace_geometry(self):
+        root, _s, _st = ts.parse_html(self.PAGE)
+        geo = ts.TraceGeometry(_canvas_doc({"t": ("text", (0, 0, 10, 10), 1, False)}), root)
+        self.assertTrue(geo.available)
+        self.assertEqual(geo.canvas_count(), 1)
+        self.assertEqual(geo.state("canvas:t", 5), (1, (0, 0, 10, 10)))
+
+
 class IdentityTests(unittest.TestCase):
     def test_path_key_resolves_to_indexed_descendant(self):
         html = _page('<div id="s3wrap"><p class="cb">a</p><p id="cnt" class="cb">b</p><p class="cb">c</p></div>')

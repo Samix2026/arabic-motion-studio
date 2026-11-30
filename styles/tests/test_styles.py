@@ -153,6 +153,18 @@ class SpreadsheetTest(unittest.TestCase):
             fh.write("\n// local change\n")
         self.assertIn("engine_modified", self.codes())
 
+    def test_canvas_text_fork_is_caught(self):
+        with open(os.path.join(self.p, "lib", "canvas-text.js"), "a", encoding="utf-8") as fh:
+            fh.write("\n// local change\n")
+        self.assertIn("canvas_text_modified", self.codes())
+
+    def test_canvas_text_must_load_before_engine(self):
+        html = os.path.join(self.p, "index.html")
+        src = _rt(html).replace('    <script src="lib/canvas-text.js"></script>\n', "")
+        _wt(html, src.replace('<script src="lib/sheet.js"></script>',
+                              '<script src="lib/sheet.js"></script>\n    <script src="lib/canvas-text.js"></script>'))
+        self.assertIn("canvas_text_order", self.codes())
+
     def test_tashkeel_is_caught(self):
         _edit_story(self.p, lambda s: s["captions"].__setitem__(0, [2.4, 6.0, "مَطعم"]))
         self.assertIn("tashkeel", self.codes())
@@ -239,6 +251,8 @@ class InitTest(unittest.TestCase):
             dest = os.path.join(d, "v")
             check.init_project("spreadsheet-ar", dest)
             self.assertEqual(check.check_project(dest).errors, [])
+            # the storyboard template ships with placeholders for the build gate
+            self.assertIn("SEE: [[", _rt(os.path.join(dest, "storyboard.md")))
             with self.assertRaises(FileExistsError):
                 check.init_project("spreadsheet-ar", dest)
             with self.assertRaises(KeyError):
@@ -257,10 +271,103 @@ class EngineContractTest(unittest.TestCase):
             self.assertTrue(re.search(r"1 / lerp\(1 / \w+, 1 / \w+, u\)", src), path)
             self.assertIn('addEventListener("hf-seek"', src, path)
 
+    def test_engines_draw_text_only_through_canvas_text(self):
+        canon = _rt(os.path.join(ROOT, "styles", "lib", "canvas-text.js"))
+        for slug, engine in (("spreadsheet-ar", "sheet.js"), ("datastory-ar", "datastory.js")):
+            src = _rt(os.path.join(ROOT, "styles", slug, "starter", "lib", engine))
+            self.assertNotIn("fillText", src, engine)
+            self.assertIn("T.publish()", src, engine)
+            self.assertEqual(_rt(os.path.join(ROOT, "styles", slug, "starter", "lib", "canvas-text.js")), canon, slug)
+
     def test_placeholder_syntax_matches_engine(self):
         src = _rt(os.path.join(ROOT, "styles", "datastory-ar/starter/lib/datastory.js"))
         self.assertIn(r"/\{(v1?|d):(\d{4})(?::(\d{4}))?\}/g", src)
         self.assertEqual(check.PLACEHOLDER.pattern, r"\{(v1?|d):(\d{4})(?::(\d{4}))?\}")
+
+
+HARNESS = r"""
+const fs = require("fs"), vm = require("vm");
+const calls = [];
+const g = { globalAlpha: 1, _m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
+  getTransform() { return this._m; },
+  setTransform(a, b, c, d, e, f) { this._m = { a, b, c, d, e, f }; },
+  // fixed metrics: 10 px per character, alignment point at the right edge
+  measureText(s) { return { width: s.length * 10, actualBoundingBoxLeft: s.length * 10, actualBoundingBoxRight: 0,
+                            actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 4 }; },
+  fillText(s, x, y) { calls.push([s, x, y, this.globalAlpha]); } };
+const canvas = { width: 1080, height: 1920 };
+const win = {};
+vm.runInNewContext(fs.readFileSync(process.argv[2], "utf8"), { window: win, Math, Object });
+const T = win.MSCanvasText.create(canvas, { margin: 64, fade: 24 });
+const out = {};
+T.begin();
+out.inside = T.text(g, "a", "abcde", 600, 100);                  // box 550..600
+out.band = T.text(g, "b", "abcde", 64 + 50 + 12, 100);           // left edge 76: 12 px in
+out.cut = T.text(g, "c", "abcde", 80, 100);                      // left edge 30: crosses
+out.still_in = T.text(g, "d", "abcde", 64 + 50, 100, { still: true });
+out.still_cut = T.text(g, "e", "abcde", 100, 100, { still: true });
+out.chrome = T.text(g, "f", "1", 1070, 100, { kind: "chrome" });
+g.setTransform(2, 0, 0, 2, -100, 0);                             // camera zoom 2
+out.zoomed = T.text(g, "z", "abc", 300, 100);                    // device box 440..500
+g.setTransform(1, 0, 0, 1, 0, 0);
+out.clipped = T.text(g, "k", "abcde", 950, 100, { clip: [930, 0, 1080, 1920] });   // box 900..950
+T.publish();
+out.items = canvas.__msItems; out.calls = calls; out.layers = win.__msCanvasLayers.length;
+out.fit = T.fitPx(g, "abcdefghij", 40, 50, () => {});
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node required")
+class CanvasTextHarnessTest(unittest.TestCase):
+    """styles/lib/canvas-text.js with a fake 2D context: margin rule and published items."""
+
+    @classmethod
+    def setUpClass(cls):
+        import subprocess
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
+            fh.write(HARNESS)
+        try:
+            r = subprocess.run(["node", fh.name, os.path.join(ROOT, "styles", "lib", "canvas-text.js")],
+                               capture_output=True, text=True, timeout=60)
+        finally:
+            os.unlink(fh.name)
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        cls.out = json.loads(r.stdout)
+
+    def test_text_inside_the_zone_is_drawn_fully(self):
+        self.assertEqual(self.out["inside"], 1)
+
+    def test_text_in_the_fade_band_is_faded(self):
+        self.assertAlmostEqual(self.out["band"], 0.5)
+
+    def test_text_crossing_the_margin_is_withheld(self):
+        self.assertEqual(self.out["cut"], 0)
+        self.assertNotIn("c", [i[0] for i in self.out["items"]])
+        self.assertNotIn(["abcde", 80, 100, 0], [c[:3] + [0] for c in self.out["calls"]])
+
+    def test_still_text_is_never_faded(self):
+        self.assertEqual((self.out["still_in"], self.out["still_cut"]), (1, 0))
+
+    def test_chrome_is_not_held_to_the_margin(self):
+        self.assertEqual(self.out["chrome"], 1)
+
+    def test_camera_transform_maps_to_device_pixels(self):
+        z = [i for i in self.out["items"] if i[0] == "z"][0]
+        self.assertEqual(z[3:7], [440, 180, 60, 28])
+
+    def test_clip_limits_the_recorded_box(self):
+        k = [i for i in self.out["items"] if i[0] == "k"][0]
+        self.assertEqual((self.out["clipped"], k[3], k[5]), (1, 930, 20))
+
+    def test_items_are_published_and_layer_registered(self):
+        ids = [i[0] for i in self.out["items"]]
+        self.assertEqual(ids, ["a", "b", "d", "f", "z", "k"])
+        self.assertEqual(self.out["layers"], 1)
+
+    def test_fit_shrinks_to_width(self):
+        self.assertEqual(self.out["fit"], 20)
 
 
 if __name__ == "__main__":

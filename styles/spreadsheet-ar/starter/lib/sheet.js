@@ -5,6 +5,9 @@
  * MSSheet.bind(tl), which redraws whenever the paused GSAP timeline renders (seek or play).
  *
  * Story (JSON, <script type="application/json" id="ms-style-story">): see STYLE.md §Story.
+ * Text goes through MSCanvasText (lib/canvas-text.js, loaded first): story text stays
+ * out of the safe margin, the window's own interface is declared "chrome", and every
+ * item is published to the production trace for text-safety QA.
  */
 (function () {
   "use strict";
@@ -30,6 +33,8 @@
 
   function create(canvas, story) {
     const W = canvas.width, H = canvas.height, g = canvas.getContext("2d");
+    const T = window.MSCanvasText.create(canvas, { margin: story.safe_margin || 64 });
+    const UI = { kind: "chrome" };
     const P = Object.assign({}, DEF.palette, story.palette || {});
     const F = story.font || DEF.font, CPX = story.cell_px || DEF.cell_px, ROWH = story.row_height || DEF.row_height;
     const colW = story.columns || DEF.columns, NROWS = story.rows || DEF.rows;
@@ -89,7 +94,7 @@
       } else k = camAt(story.camera, t);
       const S = sheetState(st);
 
-      g.setTransform(1, 0, 0, 1, 0, 0); g.direction = "rtl"; g.textBaseline = "middle";
+      T.begin(); g.setTransform(1, 0, 0, 1, 0, 0); g.direction = "rtl"; g.textBaseline = "middle";
       g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
       g.save(); g.beginPath(); g.rect(VX0, VY0, VX1 - VX0, VY1 - VY0); g.clip();
 
@@ -102,7 +107,7 @@
           if (st < tt || S.cells[LETTERS[c] + (r + 1)]) continue;
           const [x, y, w, h] = cellRect(c, r, c, r, k);
           const band = sc[Math.min(sc.length - 1, Math.floor(d / 1.5))];
-          g.fillStyle = d % 2 ? band : mix(band, "#000000", 0.06); g.fillRect(x, y, w, h);
+          g.fillStyle = d % 2 ? band : mix(band, "#000000", 0.06); g.fillRect(x, y, w, h); T.region("pay:" + c + ":" + r, "shape", x, y, x + w, y + h);
           if (st - tt < 0.12) { g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(x, y, w, h); }
         }
       }
@@ -126,14 +131,17 @@
           else ink = P.red;
           weight = 800;
         }
-        if (fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); }
+        if (fill) { g.fillStyle = fill; g.fillRect(x, y, w, h); T.region("fill:" + key, "shape", x, y, x + w, y + h); }
         if (!cell.editing && cell.done < 0.12 && fill) { g.fillStyle = "rgba(255,255,255,.8)"; g.fillRect(x, y, w, h); }
         const pop = !cell.editing && cell.done < 0.25 && e.shown != null ? 1 + 0.3 * (1 - cell.done / 0.25) : 1;
         font(size * k.z * pop, weight); g.fillStyle = ink;
         const numeric = /^[=0-9\-]/.test(cell.text) || /%$/.test(cell.text);
         g.save(); g.beginPath(); g.rect(x, y, w, h); if (!e.merge) g.clip();
-        if (numeric) { g.direction = "ltr"; g.textAlign = "left"; g.fillText(cell.text, x + 14 * k.z, y + h / 2 + 1); }
-        else { g.direction = "rtl"; g.textAlign = "right"; g.fillText(cell.text, x + w - 14 * k.z, y + h / 2 + 1); }
+        // visible part: the viewport, and the cell itself unless it is merged
+        const vis = [Math.max(VX0, e.merge ? VX0 : x), Math.max(VY0, y), Math.min(VX1, e.merge ? VX1 : x + w), Math.min(VY1, y + h)];
+        const co = { paint: !!fill, clip: vis };
+        if (numeric) { g.direction = "ltr"; g.textAlign = "left"; T.text(g, "cell:" + key, cell.text, x + 14 * k.z, y + h / 2 + 1, co); }
+        else { g.direction = "rtl"; g.textAlign = "right"; T.text(g, "cell:" + key, cell.text, x + w - 14 * k.z, y + h / 2 + 1, co); }
         g.restore(); g.direction = "rtl";
       }
 
@@ -147,24 +155,25 @@
       if (lastRef) for (const [rr, colName] of lastRef.refs) {
         const col = P[colName] || colName, [c0, r0, c1, r1] = range(rr), [x, y, w, h] = cellRect(c0, r0, c1, r1, k);
         g.fillStyle = col + "18"; g.fillRect(x, y, w, h); g.strokeStyle = col; g.lineWidth = 3; g.setLineDash([10, 6]);
-        g.lineDashOffset = -st * 40; g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); g.setLineDash([]);
+        g.lineDashOffset = -st * 40; g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); g.setLineDash([]); T.region("ref:" + rr, "shape", x, y, x + w, y + h);
       }
 
       // the hero: the selected cell, with its fill handle (RTL: bottom-left)
       { const [c, r] = parse(S.active), e = S.cells[S.active] && S.cells[S.active].e, c1 = e && e.merge ? c + e.merge - 1 : c;
         const [x, y, w, h] = cellRect(c, r, c1, r, k);
-        g.strokeStyle = P.sel; g.lineWidth = 4; g.strokeRect(x, y, w, h); g.fillStyle = P.sel; g.fillRect(x - 6, y + h - 6, 12, 12); }
+        g.strokeStyle = P.sel; g.lineWidth = 4; g.strokeRect(x, y, w, h); g.fillStyle = P.sel; g.fillRect(x - 6, y + h - 6, 12, 12);
+        T.region("selection", "chrome", x - 6, y - 2, x + w + 2, y + h + 6); }
 
       // end card: a merged range with a border
       const ec = story.end_card;
       if (ec && t > ec.t) {
         const u = ease((t - ec.t) / 0.35), [c0, r0, c1, r1] = range(ec.range), [x, y, w, h] = cellRect(c0, r0, c1, r1, k);
-        g.globalAlpha = u; g.fillStyle = "#ffffff"; g.fillRect(x, y, w, h);
+        g.globalAlpha = u; g.fillStyle = "#ffffff"; g.fillRect(x, y, w, h); T.region("endcard", "shape", x, y, x + w, y + h, u);
         g.strokeStyle = P.ink; g.lineWidth = 3; g.strokeRect(x, y, w, h); g.textAlign = "center";
         const n = ec.lines.length + (ec.handle ? 1 : 0);
-        ec.lines.forEach(([txt, col], i) => { g.fillStyle = P[col] || col; font(ec.px || 48, 800); g.fillText(txt, x + w / 2, y + h * (i + 0.75) / (n + 0.5)); });
+        ec.lines.forEach(([txt, col], i) => { g.fillStyle = P[col] || col; font(ec.px || 48, 800); T.text(g, "endcard:" + i, txt, x + w / 2, y + h * (i + 0.75) / (n + 0.5)); });
         if (ec.handle && t > ec.t + 0.9) { g.globalAlpha = ease((t - ec.t - 0.9) / 0.3); g.fillStyle = P.grey; font(32, 500);
-          g.direction = "ltr"; g.fillText(ec.handle, x + w / 2, y + h * (n - 0.25) / (n + 0.5)); g.direction = "rtl"; }
+          g.direction = "ltr"; T.text(g, "handle", ec.handle, x + w / 2, y + h * (n - 0.25) / (n + 0.5)); g.direction = "rtl"; }
         g.globalAlpha = 1;
       }
       g.restore();
@@ -175,7 +184,7 @@
         const [xr] = toScreen(colX[c], 0, k), [xl] = toScreen(colX[c + 1], 0, k); if (xr < 0) continue;
         const act = LETTERS[c] === S.active[0];
         if (act) { g.fillStyle = P.selSoft; g.fillRect(xl, TOP - CHEAD, xr - xl, CHEAD); }
-        g.fillStyle = act ? P.sel : P.grey; g.fillText(LETTERS[c], (xl + xr) / 2, TOP - CHEAD / 2);
+        g.fillStyle = act ? P.sel : P.grey; T.text(g, "col:" + LETTERS[c], LETTERS[c], (xl + xr) / 2, TOP - CHEAD / 2, UI);
         g.strokeStyle = P.line; g.beginPath(); g.moveTo(xl, TOP - CHEAD); g.lineTo(xl, TOP); g.stroke();
       }
       g.fillStyle = P.shell2; g.fillRect(VX1, VY0, RH_W, VY1 - VY0);
@@ -184,14 +193,14 @@
         const [, yt] = toScreen(0, r * ROWH, k), [, yb] = toScreen(0, (r + 1) * ROWH, k); if (yb < VY0 || yt > VY1) continue;
         const act = +S.active.slice(1) === r + 1;
         if (act) { g.fillStyle = P.selSoft; g.fillRect(VX1, yt, RH_W, yb - yt); }
-        g.fillStyle = act ? P.sel : P.grey; font(19, 500); g.fillText(String(r + 1), VX1 + RH_W / 2, (yt + yb) / 2);
+        g.fillStyle = act ? P.sel : P.grey; font(19, 500); T.text(g, "row:" + (r + 1), String(r + 1), VX1 + RH_W / 2, (yt + yb) / 2, Object.assign({ clip: [VX1, VY0, W, VY1] }, UI));
         g.strokeStyle = P.line; g.beginPath(); g.moveTo(VX1, yb); g.lineTo(W, yb); g.stroke();
       }
       g.restore();
       g.fillStyle = P.shell; g.fillRect(VX1, TOP - CHEAD, RH_W, CHEAD);
       // title bar, toolbar
       g.fillStyle = P.title; g.fillRect(0, 0, W, TITLE); g.fillStyle = P.ink; font(26, 600); g.direction = "ltr";
-      g.fillText(story.file_name || "ملف.xlsx", W / 2, TITLE / 2); g.direction = "rtl";
+      T.text(g, "file_name", story.file_name || "ملف.xlsx", W / 2, TITLE / 2, UI); g.direction = "rtl";
       ["#e0695c", "#e6b84c", "#6dbb6a"].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(W - 40 - i * 32, TITLE / 2, 10, 0, 7); g.fill(); });
       g.fillStyle = P.shell; g.fillRect(0, TITLE, W, TOOL);
       for (let i = 0; i < 9; i++) { g.fillStyle = "#cfccc4"; g.fillRect(W - 64 - i * 66, TITLE + 14, 46, 36); }
@@ -199,43 +208,47 @@
       const FY = TITLE + TOOL; g.fillStyle = P.shell2; g.fillRect(0, FY, W, FBAR);
       g.fillStyle = "#ffffff"; g.strokeStyle = "#bdb9b0"; g.lineWidth = 1;
       g.fillRect(W - 160, FY + 18, 140, 60); g.strokeRect(W - 160, FY + 18, 140, 60);
-      g.fillStyle = P.ink; font(26, 600); g.textAlign = "center"; g.direction = "ltr"; g.fillText(S.active, W - 90, FY + 48);
-      g.fillStyle = P.grey; font(26, 400); g.fillText("fx", W - 200, FY + 48);
+      g.fillStyle = P.ink; font(26, 600); g.textAlign = "center"; g.direction = "ltr"; T.text(g, "name_box", S.active, W - 90, FY + 48, UI);
+      g.fillStyle = P.grey; font(26, 400); T.text(g, "fx", "fx", W - 200, FY + 48, UI);
       g.fillStyle = "#ffffff"; g.fillRect(20, FY + 18, W - 250, 60); g.strokeRect(20, FY + 18, W - 250, 60);
       const fb = S.cells[S.active]; const ftxt = fb ? (fb.editing ? fb.text : fb.e.input) : "";
       const isF = /^[=0-9\-]/.test(ftxt); font(30, 500); g.textAlign = isF ? "left" : "right"; g.direction = isF ? "ltr" : "rtl";
       const fx = isF ? 40 : W - 250; let caretX;
       if (isF && fb && fb.e.refs) {   // colour the referenced ranges, as real formula bars do
-        let x = fx;
+        let x = fx, seg = 0;
         for (const p of ftxt.split(/([A-Z]\d+(?::[A-Z]\d*)?)/)) {
           const ref = fb.e.refs.find((r) => r[0] === p || (p.length > 1 && r[0].startsWith(p)));
-          g.fillStyle = ref ? (P[ref[1]] || ref[1]) : P.ink; g.fillText(p, x, FY + 48); x += g.measureText(p).width;
+          g.fillStyle = ref ? (P[ref[1]] || ref[1]) : P.ink; T.text(g, "formula:" + seg++, p, x, FY + 48, UI); x += g.measureText(p).width;
         }
         caretX = x + 2;
-      } else { g.fillStyle = P.ink; g.fillText(ftxt, fx, FY + 48); const wv = g.measureText(ftxt).width; caretX = isF ? fx + wv + 2 : fx - wv - 4; }
+      } else { g.fillStyle = P.ink; T.text(g, "formula", ftxt, fx, FY + 48, UI); const wv = g.measureText(ftxt).width; caretX = isF ? fx + wv + 2 : fx - wv - 4; }
       if (fb && fb.editing && Math.floor(t * 4) % 2 === 0) { g.fillStyle = P.ink; g.fillRect(caretX, FY + 28, 2, 40); }
       g.direction = "rtl";
       // tabs and status bar
       g.fillStyle = P.shell; g.fillRect(0, BOT, W, TABS); g.textAlign = "center";
       (story.tabs || ["ورقة1"]).forEach((name, i) => {
         if (i === 0) { g.fillStyle = "#ffffff"; g.fillRect(W - 250, BOT, 210, TABS - 10); }
-        g.fillStyle = i === 0 ? P.sel : P.grey; font(22, i === 0 ? 700 : 500); g.fillText(name, W - 145 - i * 210, BOT + 26);
+        g.fillStyle = i === 0 ? P.sel : P.grey; font(22, i === 0 ? 700 : 500); T.text(g, "tab:" + i, name, W - 145 - i * 210, BOT + 26, UI);
       });
       g.fillStyle = P.title; g.fillRect(0, H - STATUS, W, STATUS); g.fillStyle = P.ink; font(20, 500);
-      g.textAlign = "right"; g.fillText(S.editing ? "إدخال" : "جاهز", W - 24, H - STATUS / 2);
-      g.textAlign = "left"; g.direction = "ltr"; g.fillText("Zoom " + Math.round(k.z * 100) + "%", 24, H - STATUS / 2); g.direction = "rtl";
+      g.textAlign = "right"; T.text(g, "status", S.editing ? "إدخال" : "جاهز", W - 24, H - STATUS / 2, UI);
+      g.textAlign = "left"; g.direction = "ltr"; T.text(g, "zoom", "Zoom " + Math.round(k.z * 100) + "%", 24, H - STATUS / 2, UI); g.direction = "rtl";
 
       // caption as a cell comment: pale yellow note, ink border, red corner triangle
       const caps = (cold && t < cold.until) ? [[0, cold.until, cold.caption]] : (story.captions || []);
       const cp = caps.find((s) => t >= s[0] && t < s[1]);
       if (cp && cp[2]) {
-        font(story.caption_px || 42, 700); const tw = g.measureText(cp[2]).width, bw = Math.min(W - 80, tw + 84), bh = 104;
+        // the comment's text keeps 42 px inside its right edge (W - 82) and must end inside the safe margin
+        T.fitPx(g, cp[2], story.caption_px || 42, W - 86 - T.safe.left, (p) => font(p, 700));
+        const tw = g.measureText(cp[2]).width, bw = Math.min(W - 80, tw + 84), bh = 104;
         const bx = W - 40 - bw, by = BOT - 170, a = Math.min(1, (t - cp[0]) / 0.15 || 1, (cp[1] - t) / 0.15);
         g.globalAlpha = clamp01(a); g.fillStyle = P.note; g.fillRect(bx, by, bw, bh);
         g.strokeStyle = P.ink; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
         g.fillStyle = P.red; g.beginPath(); g.moveTo(bx + bw, by); g.lineTo(bx + bw - 24, by); g.lineTo(bx + bw, by + 24); g.fill();
-        g.fillStyle = P.ink; g.textAlign = "right"; g.fillText(cp[2], bx + bw - 42, by + bh / 2 + 2); g.globalAlpha = 1;
+        T.region("caption_box", "shape", bx, by, bx + bw, by + bh, g.globalAlpha);
+        g.fillStyle = P.ink; g.textAlign = "right"; T.text(g, "caption", cp[2], bx + bw - 42, by + bh / 2 + 2, { still: true }); g.globalAlpha = 1;
       }
+      T.publish();
     }
     return { render };
   }

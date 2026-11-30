@@ -21,6 +21,7 @@ from typing import Dict, List, Optional, Tuple
 STYLES_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(STYLES_DIR)
 TEMPLATE_FONTS = os.path.join(ROOT, "templates", "tech-news-ar", "assets", "fonts")
+CANVAS_TEXT = os.path.join(STYLES_DIR, "lib", "canvas-text.js")
 ALEXANDRIA = ("Alexandria-arabic.woff2", "Alexandria-latin.woff2", "OFL-Alexandria.txt")
 STORY_RE = re.compile(r'<script type="application/json" id="ms-style-story">(.*?)</script>', re.S)
 TASHKEEL = re.compile("[ً-ْٰ]")
@@ -387,6 +388,13 @@ def check_project(project_dir: str) -> Report:
     if not _same_bytes(os.path.join(project_dir, engine_rel), os.path.join(style["dir"], style["engine"])):
         rep.error("engine_modified", "%s must be byte-identical to styles/%s/%s (change the story, not the engine)"
                   % (engine_rel, style["slug"], style["engine"]))
+    # canvas text contract: margin-safe text, published to the production trace
+    if not _same_bytes(os.path.join(project_dir, "lib", "canvas-text.js"), CANVAS_TEXT):
+        rep.error("canvas_text_modified", "lib/canvas-text.js must be byte-identical to styles/lib/canvas-text.js")
+    tags = re.findall(r'<script src="lib/([\w.-]+)"', html)
+    engine_file = os.path.basename(style["engine"])
+    if "canvas-text.js" not in tags or engine_file not in tags or tags.index("canvas-text.js") > tags.index(engine_file):
+        rep.error("canvas_text_order", 'load <script src="lib/canvas-text.js"> before lib/%s' % engine_file)
     for f in ALEXANDRIA:
         if not _same_bytes(os.path.join(project_dir, "assets", "fonts", f), os.path.join(TEMPLATE_FONTS, f)):
             rep.error("fonts", "assets/fonts/%s must be the bundled Alexandria file" % f)

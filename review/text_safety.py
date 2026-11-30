@@ -14,6 +14,9 @@ Three layers:
    is clustered and attributed to visible traced elements by pixel overlap with
    the trace boxes. ERROR only when every owner is text without its own paint.
    Anything uncertain is WARNING with evidence. Annotations are never read here.
+   Text drawn on a canvas by a style engine is attributed the same way: the
+   engine publishes each item it drew (styles/lib/canvas-text.js) and the trace
+   carries them as `canvas_items` (kind text / chrome / shape).
 
 Safe margin: 100 px per side at 1920 px width (scaled). The design checker uses
 dark ink (luma < 130) outside the chrome bands. Post-render QA uses a safe zone
@@ -37,6 +40,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 from . import process, pixels
 
 ERROR, WARNING, INFO = "ERROR", "WARNING", "INFO"
+CANVAS_PREFIX = "canvas:"   # trace keys of canvas items (styles/lib/canvas-text.js)
 CHROME_TOP, CHROME_BOTTOM = 110, 990   # chrome/credit bands (ignored), landscape 1080
 PORTRAIT_CHROME = (200, 320)           # portrait exempt bands (top, bottom): lib/type-scale.json text_safe
 INK_LUMA = 130                         # text ink ~20, accent ~115; clay spark ~145 excluded
@@ -646,9 +650,12 @@ class TraceGeometry:
         self.nodes: Dict[str, Optional[Node]] = {}
         self._tracks: Dict[str, List] = {}
         self._boxes: Dict[str, Dict[str, List]] = {}
-        self.available = bool(doc and doc.get("boxes"))
+        self._canvas: Dict[str, Dict] = {}
+        self.available = bool(doc and (doc.get("boxes") or doc.get("canvas_items")))
         if not doc:
             return
+        for key, it in (doc.get("canvas_items") or {}).items():
+            self._canvas[CANVAS_PREFIX + key] = it
         for e in doc.get("elements", []):
             self.kind[e["key"]] = e.get("reason", "")
             if e.get("reason") != "scene" and root is not None:
@@ -664,8 +671,24 @@ class TraceGeometry:
         i = bisect.bisect_right(frames, f) - 1
         return kf[i][1] if i >= 0 else None
 
+    def canvas_kind(self, key: str, f: int) -> Optional[Tuple[str, bool]]:
+        """(kind, painted) for a canvas item, None for a DOM element."""
+        it = self._canvas.get(key)
+        if it is None:
+            return None
+        kind = it.get("kind")
+        return (kind if kind in ("text", "chrome") else "shape"), bool(self._at(it.get("paint"), f))
+
     def state(self, key: str, f: int):
         """(alpha, box) at frame f; box is (x0, y0, x1, y1) or None."""
+        it = self._canvas.get(key)
+        if it is not None:
+            vals = [self._at(it.get(p), f) for p in ("x", "y", "w", "h")]
+            alpha = self._at(it.get("alpha"), f)
+            if None in vals or vals[2] <= 0 or vals[3] <= 0:
+                return alpha, None
+            x, y, w, h = vals
+            return alpha, (x, y, x + w, y + h)
         alpha = self._at(self._tracks.get(key + ".alpha"), f)
         b = self._boxes.get(key, {})
         vals = [self._at(b.get(p), f) for p in ("x", "y", "w", "h")]
@@ -675,7 +698,10 @@ class TraceGeometry:
         return alpha, (x, y, x + w, y + h)
 
     def keys(self) -> List[str]:
-        return [k for k, r in self.kind.items() if r != "scene"]
+        return [k for k, r in self.kind.items() if r != "scene"] + list(self._canvas)
+
+    def canvas_count(self) -> int:
+        return len(self._canvas)
 
 
 def _classify_owner(node: Optional[Node], rules: List) -> Tuple[str, bool]:
@@ -692,13 +718,13 @@ def _classify_owner(node: Optional[Node], rules: List) -> Tuple[str, bool]:
 
 
 def attribute_cluster(cluster, frame_state: Dict[str, Tuple], geometry: TraceGeometry,
-                      rules: List) -> Dict:
+                      rules: List, frame: int = 0) -> Dict:
     """Decide what the ink in one cluster belongs to. Pure given its inputs."""
-    owners, text, shape, unknown, painted, duplicate_keys = [], [], [], [], [], []
+    owners, text, shape, unknown, painted, duplicate_keys, chrome = [], [], [], [], [], [], []
     for key, (alpha, box) in frame_state.items():
         if box is None or alpha is None or alpha <= 0.01:
             continue                       # invisible or zero-size: never an owner
-        kind, paint = _classify_owner(geometry.nodes.get(key), rules)
+        kind, paint = geometry.canvas_kind(key, frame) or _classify_owner(geometry.nodes.get(key), rules)
         if kind == "container":
             continue                       # wrappers and scene roots own nothing by themselves
         pad = TEXT_OVERHANG_PAD if kind == "text" else 0
@@ -714,6 +740,8 @@ def attribute_cluster(cluster, frame_state: Dict[str, Tuple], geometry: TraceGeo
             text.append(key)
             if paint:
                 painted.append(key)
+        elif kind == "chrome":
+            chrome.append(key)
         else:
             shape.append(key)
     if not owners:
@@ -723,9 +751,14 @@ def attribute_cluster(cluster, frame_state: Dict[str, Tuple], geometry: TraceGeo
                 "reason": "duplicate trace key could not be resolved: %s" % ", ".join(duplicate_keys)}
     if unknown:
         return {"class": "uncertain", "owners": owners, "reason": "owner identity unresolved: %s" % ", ".join(unknown)}
-    if text and shape:
+    if text and (shape or chrome):
         return {"class": "uncertain", "owners": owners,
                 "reason": "text and non-text shapes both own the ink; glyph vs shape not separable"}
+    if chrome and not shape:
+        return {"class": "chrome", "owners": owners,
+                "reason": "declared interface chrome of a simulated window owns the ink"}
+    if chrome:
+        return {"class": "shape", "owners": owners, "reason": "interface chrome and non-text shapes own the ink"}
     if shape:
         return {"class": "shape", "owners": owners, "reason": "non-text shape owns the ink"}
     if painted:
@@ -735,9 +768,10 @@ def attribute_cluster(cluster, frame_state: Dict[str, Tuple], geometry: TraceGeo
 
 
 _SEVERITY = {"text": ERROR, "uncertain": WARNING, "unattributed": WARNING, "shape": INFO,
-             "unresolved_duplicate": ERROR}
+             "chrome": INFO, "unresolved_duplicate": ERROR}
 _CODE = {"text": "safe_margin", "uncertain": "safe_margin_uncertain",
          "unattributed": "safe_margin_unattributed", "shape": "safe_margin_shape_excluded",
+         "chrome": "safe_margin_chrome_excluded",
          "unresolved_duplicate": "safe_margin_unresolved_duplicate"}
 
 
@@ -764,7 +798,7 @@ def frame_margin_findings(idx: int, buf: bytes, *, width: int, height: int, marg
     for cl in cluster_runs(runs):
         bx = bbox_of(cl)
         if geometry.available:
-            verdict = attribute_cluster(cl, state, geometry, rules)
+            verdict = attribute_cluster(cl, state, geometry, rules, idx)
         else:
             verdict = {"class": "unattributed", "owners": [],
                        "reason": "trace has no box geometry (refresh the trace)"}
@@ -888,7 +922,8 @@ def post_render_findings(project: str, video: str, *, fps: float, width: int, he
                         "reason": "decoded %d of %d sampled frames" % (sampled, len(wanted)), "source": "qa"})
     summary = {"fps": fps, "margin_px": margin, "step_seconds": step, "frames_total": frames,
                "frames_sampled": len(wanted), "frames_decoded": sampled,
-               "trace_geometry": geometry.available, "traced_elements": len(geometry.keys()),
+               "trace_geometry": geometry.available, "traced_elements": len(geometry.keys()) - geometry.canvas_count(),
+               "canvas_items": geometry.canvas_count(),
                "zone": zone}
     _write_evidence(video, results, fps, width, height, out_dir, summary)
     return results

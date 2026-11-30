@@ -27,7 +27,7 @@ from typing import Dict, List, Optional
 
 from studio import prerender
 
-SCHEMA = 2   # 2: normalized trace carries `boxes` (rendered geometry) for text attribution
+SCHEMA = 3   # 2: `boxes` (rendered geometry) for text attribution; 3: `canvas_items` (canvas text)
 ADAPTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hf_trace.mjs")
 _PIN = re.compile(r"hyperframes@(\d+\.\d+\.\d+)")
 _BOX_TRACK = re.compile(r"^(.+)\.box\.([xywh])$")
@@ -169,9 +169,15 @@ def normalize(raw: Dict) -> Dict:
         box = _BOX_TRACK.match(name)
         if box:
             boxes.setdefault(box.group(1), {})[box.group(2)] = prerender.compress(dense)
+    # Canvas items (styles/lib/canvas-text.js) are kept apart from `tracks`:
+    # motion validators never read them, only text-safety attribution does.
+    canvas_items = {}
+    for key, it in (raw.get("canvas_items") or {}).items():
+        canvas_items[key] = {"kind": it.get("kind", "text"), "scene": it.get("scene"),
+                             **{p: prerender.compress(it[p]) for p in ("x", "y", "w", "h", "alpha", "paint")}}
     return {"fps": raw["fps"], "frames": raw["frames"], "duration": raw["duration"],
             "width": raw["width"], "height": raw["height"], "elements": raw["elements"],
-            "truncated": raw["truncated"], "tracks": tracks, "boxes": boxes,
+            "truncated": raw["truncated"], "tracks": tracks, "boxes": boxes, "canvas_items": canvas_items,
             "stage_visible": raw["stage_visible"], "reseek_mismatches": raw["reseek_mismatches"],
             "reseek_invisible": raw.get("reseek_invisible", 0), "reseek_overflow": raw.get("reseek_overflow", 0),
             "adapter_timing_ms": raw.get("timing_ms"),

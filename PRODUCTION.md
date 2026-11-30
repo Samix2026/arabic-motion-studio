@@ -102,7 +102,11 @@ older version) and `NOT RUN`.
 rendered frames: visible text outside the safe zone, text clipped at the frame
 edge, clip-path/mask reveals that cut glyphs, and Latin runs inside Arabic lines
 that are not isolated (`<bdi>`). Ink in the margin is attributed to an element
-through the browser trace (rendered boxes, schema 2) and its text. Confirmed
+through the browser trace (rendered boxes) and its text. Text a style engine
+draws on a canvas is attributed the same way: the engine publishes each item it
+drew (`styles/lib/canvas-text.js`) and the trace carries them as `canvas_items`
+(schema 3), kind `text`, `chrome` (a simulated window's own interface, `INFO`)
+or `shape`. Confirmed
 text is an `ERROR`; uncertain attribution is a `WARNING` with evidence stills in
 `production/qa/text-safety/`; non-text shapes are `INFO`. The safe zone is the
 template margin, or `meta.json → outputs.platforms.<platform>.safe_zone` for a

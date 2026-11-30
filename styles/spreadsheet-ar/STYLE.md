@@ -84,7 +84,10 @@ stays white.
 | Push in on one row | the culprit (`alert` rule) |
 | Pull out past the data | the payoff and the end card |
 
-Keep every edit at zoom ≥ 1.3 so values stay readable on a phone.
+Keep every edit at zoom ≥ 1.3 so values stay readable on a phone. Cell text the
+camera pushes toward the edge fades and is withheld before it reaches the safe
+margin (`lib/canvas-text.js`): at zoom 1.6, columns A and B both stay inside,
+at 1.75 column B's values would not.
 
 ## 7. Sound
 
@@ -120,7 +123,7 @@ rule, nothing during the payoff paint.
   "file_name": "تحليل_المطعم.xlsx",
   "tabs": ["الشهر الحالي", "السنة"],
   "cold_open": { "until": 2.4, "rewind": 0.4, "state_at": 23.8,
-                 "camera": [0, 1085, 1.7], "caption": "hook line" },
+                 "camera": [0, 1085, 1.6], "caption": "hook line" },
   "edits": [ { "t": 4.7, "ref": "B3", "input": "300000", "shown": "300,000",
                "kind": "good|cost|sum|hero|head|title", "dur": 0.6,
                "merge": 2, "refs": [["B6:B10", "blue"]] } ],

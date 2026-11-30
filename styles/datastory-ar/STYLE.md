@@ -81,6 +81,11 @@ Not a dashboard (one idea), not a slide (no bullet text), never decoration.
 | Push in (zoom ~1.75) | the change |
 | Pull back to full view | context after the change |
 
+A note, tick or label the camera pushes toward the edge fades and is withheld
+before it reaches the safe margin (`lib/canvas-text.js`); frame the shot so the
+words that matter stay inside. The full view at zoom 1.15 fits the whole chart
+inside the margin.
+
 ## 7. Sound
 
 Silent by default (`AUDIO_DESIGN.md` §0). If audio is requested: one soft tick

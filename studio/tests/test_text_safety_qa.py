@@ -111,6 +111,27 @@ class TraceGateTests(unittest.TestCase):
 
 
 
+class CanvasItemNormalizeTests(unittest.TestCase):
+    """Canvas items from styles/lib/canvas-text.js reach text safety, never the validators."""
+
+    def test_canvas_items_are_kept_apart_from_tracks(self):
+        raw = {"fps": 30, "frames": 3, "duration": 0.1, "width": 1080, "height": 1920,
+               "elements": [], "truncated": False, "stage_visible": [True] * 3,
+               "reseek_mismatches": [], "tracks": {},
+               "canvas_items": {"note:1990": {"kind": "text", "scene": "s1", "x": [10, 10, 10], "y": [5, 5, 5],
+                                              "w": [40, 40, 40], "h": [20, 20, 20], "alpha": [0, 0.5, 1],
+                                              "paint": [0, 0, 0]}}}
+        doc = trace_mod.normalize(raw)
+        self.assertEqual(doc["tracks"], {})
+        it = doc["canvas_items"]["note:1990"]
+        self.assertEqual((it["kind"], it["scene"]), ("text", "s1"))
+        self.assertEqual(it["x"], prerender.compress([10, 10, 10]))
+        self.assertEqual(it["alpha"], prerender.compress([0, 0.5, 1]))
+
+    def test_schema_marks_canvas_items(self):
+        self.assertGreaterEqual(trace_mod.SCHEMA, 3)
+
+
 class SafeZonePlumbingTests(unittest.TestCase):
     """_text_safety_qa resolves the zone from meta.json and hands it to the checker."""
 

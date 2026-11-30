@@ -33,6 +33,14 @@ Every style:
 - draws deterministically from time alone, and follows HyperFrames seeks
   through the `hf-seek` event (the render path) and the paused GSAP timeline
   registered on `window.__timelines["main"]` (preview);
+- draws every piece of text through `lib/canvas-text.js` (a byte-identical copy
+  of `styles/lib/canvas-text.js`, loaded before the engine): story text never
+  touches the safe margin (camera-moved text fades and is withheld before it
+  would cross it; screen-space text is fitted inside it), and each item drawn
+  is published to the production trace so post-render text safety attributes
+  canvas text exactly as it does DOM text. The drawn interface of a simulated
+  window (title bar, row numbers, status bar) is declared `chrome`, never story
+  text;
 - has `STYLE.md` with the eleven sections the checker requires, `style.json`,
   and a starter that passes `styles/cli.py check` and `hyperframes lint` with
   0 errors and 0 warnings.
@@ -40,7 +48,9 @@ Every style:
 `styles/cli.py check` proves what a render cannot: every formula result
 follows from its inputs (`spreadsheet-ar`); every number in a note or caption
 comes from the dataset, and the dataset has a source and a licence
-(`datastory-ar`); the engine is the shared, unmodified one.
+(`datastory-ar`); the engine and `lib/canvas-text.js` are the shared,
+unmodified ones. `styles/cli.py init` also copies `storyboard.md`, whose
+visual-story placeholders the production build gate requires you to fill.
 
 Do not put `dir="rtl"` on `<html>` in a style project: HyperFrames renders a
 blank video. RTL is handled inside the engines.
