@@ -29,6 +29,12 @@ IBM Plex Sans Arabic (bundled font files)
   SIL Open Font License 1.1. License text: the OFL.txt file next to each
   copy of the font.
 
+cinecode (adapted portions)
+  Copyright (c) 2026 Sarp Yıldız (@sarpstar)
+  https://github.com/sarpstar/cinecode — MIT License.
+  Adapted: camera move vocabulary (lib/motion.js MS.camera.* in the templates).
+  Full license text: licenses/cinecode-MIT.txt
+
 GSAP (not bundled)
   Templates and examples load GSAP from the jsDelivr CDN
   (https://cdn.jsdelivr.net/npm/gsap@3.14.2/). GSAP is distributed by its

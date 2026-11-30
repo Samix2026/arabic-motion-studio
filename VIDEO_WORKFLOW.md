@@ -508,6 +508,27 @@ Eleven motions, each grammar allows at most three entries and two exits:
 `MS.camera.pushIn`). It is deterministic (no random, clocks, async) and never
 contains a closing script tag (HyperFrames inlines the file).
 
+### Camera moves (`MS.camera.*`)
+
+Shot-level camera language for one scene, beyond `push_in`. A move animates the
+scene's `.camera` wrapper (put the scene's visual layers inside it; keep chrome and
+captions outside), never the Arabic text itself, so text sizes and safe zones do not
+move. Signature: `MS.camera.<move>(tl, scene, at, duration, { speed, ease, direction, … })`.
+
+| Move | What the frame does |
+|------|---------------------|
+| `pullBack` / `zoom` | scale out to neutral / scale in or out with no translate |
+| `dolly` | scale and translate toward a focus point (`focusX`, `focusY`) |
+| `pan` / `truck` | horizontal sweep (`direction`: left / right) |
+| `tilt` / `crane` | vertical sweep; crane adds a small scale |
+| `handheld` | seeded low-frequency wobble (`seed`, `amplitude`); repeatable |
+| `rackFocus` | blur moves from `from` to `to` inside the scene |
+| `crashZoom` | fast hard push; the loudest move |
+
+`speed` is `slow` (default), `medium` or `fast`; sizes are capped at +50% and sweeps
+at half the frame. `ease` defaults to an inertia curve (moving at both cuts). One
+primary move per scene, at most one secondary. Adapted from cinecode (MIT, `NOTICE`).
+
 ## Screenshot choreography
 
 Visual treatments of **real** official imagery only — never fabricated UI.

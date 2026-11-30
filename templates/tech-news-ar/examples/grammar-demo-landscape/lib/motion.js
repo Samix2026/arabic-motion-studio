@@ -93,10 +93,150 @@
   };
 
   // ------------------------------------------------------------ camera
+  // Adapted from cinecode (MIT, (c) 2026 Sarp Yıldız) references/camera-moves.md.
+  // Two-dimensional DOM vocabulary: size moves change scale, sweep moves
+  // translate. A move applies to the scene's .camera wrapper, never to
+  // .g-canvas or the Arabic text, so transforms never double and safe zones
+  // never move. One primary move per scene, plus at most one secondary.
+  var SIZE_RATE = { slow: 0.08, medium: 0.18, fast: 0.30 };   // scale change per second
+  var SWEEP_SECONDS = { slow: 6, medium: 4.5, fast: 2.25 };  // seconds to cross the frame
+  var EASE_NAMES = { linear: "none", "ease-in": "power2.in", "ease-out": "power2.out",
+    "ease-in-out": "power2.inOut" };
+
+  // cinecode inertia: 35% linear + 65% smoothstep (moving at frame 0 and at the cut)
+  function inertia(p) { return 0.35 * p + 0.65 * p * p * (3 - 2 * p); }
+
+  function speedName(o) {
+    var s = opt(o, "speed", "slow");
+    return SIZE_RATE[s] ? s : "slow";
+  }
+  function ease(o) {
+    var e = opt(o, "ease", "inertia");
+    if (typeof e === "function") return e;
+    return e === "inertia" ? inertia : (EASE_NAMES[e] || "power2.inOut");
+  }
+  function sizeAmount(duration, o) {
+    return opt(o, "amount", Math.min(0.5, SIZE_RATE[speedName(o)] * duration));
+  }
+  function sweepAmount(duration, o) {
+    return Math.min(0.5, opt(o, "extent", duration / SWEEP_SECONDS[speedName(o)]));
+  }
+  // The scene's .camera wrapper; `target` may be the wrapper, the scene or a child.
+  function cam(target) {
+    var el = one(target);
+    if (!el) return null;
+    if (el.classList && el.classList.contains("camera")) return el;
+    var scene = el.closest ? el.closest(".clip") : null;
+    var wrap = (scene || el).querySelector ? (scene || el).querySelector(".camera") : null;
+    if (!wrap && el.querySelector) wrap = el.querySelector(".camera");
+    if (!wrap) console.warn("MS.camera: no .camera wrapper inside", target);
+    return wrap;
+  }
+  function hash(i, seed) { var s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); }
+  function noise(x, seed) {
+    var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    return hash(i, seed) * (1 - u) + hash(i + 1, seed) * u;
+  }
+
   var camera = {
     pushIn: function (tl, target, at, duration, o) {
       tl.fromTo(target, { scale: 1, transformOrigin: opt(o, "origin", "50% 50%") },
         { scale: opt(o, "scale", 1.06), duration: duration, ease: "none" }, at);
+    },
+    // camera travels out from the subject; the frame widens back to neutral
+    pullBack: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var a = sizeAmount(duration, o || {});
+      tl.fromTo(el, { scale: 1 + a }, { scale: 1, duration: duration, ease: ease(o) }, at);
+    },
+    // turns left/right: the picture slides opposite the camera (no parallax)
+    pan: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var f = sweepAmount(duration, o || {});
+      var sign = opt(o, "direction", "right") === "left" ? 1 : -1;
+      tl.fromTo(el, { xPercent: 0 }, { xPercent: sign * f * 100, duration: duration, ease: ease(o) }, at);
+    },
+    // turns up/down: the picture slides down when the camera tilts up
+    tilt: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var f = sweepAmount(duration, o || {});
+      var sign = opt(o, "direction", "up") === "down" ? -1 : 1;
+      tl.fromTo(el, { yPercent: 0 }, { yPercent: sign * f * 100, duration: duration, ease: ease(o) }, at);
+    },
+    // sideways travel, mostly with a subject
+    truck: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var f = sweepAmount(duration, o || {});
+      var sign = opt(o, "direction", "right") === "left" ? 1 : -1;
+      tl.fromTo(el, { xPercent: 0 }, { xPercent: sign * f * 100, duration: duration, ease: ease(o) }, at);
+    },
+    // travels toward/away from the subject: scale and focus-point translate together
+    dolly: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var dir = opt(o, "direction", "in");
+      var a = sizeAmount(duration, o || {});
+      var s0 = dir === "out" ? 1 + a : 1, s1 = dir === "out" ? 1 : 1 + a;
+      var fx = opt(o, "focusX", 0.5) - 0.5, fy = opt(o, "focusY", 0.5) - 0.5;
+      tl.fromTo(el, { scale: s0, xPercent: -fx * (s0 - 1) * 100, yPercent: -fy * (s0 - 1) * 100 },
+        { scale: s1, xPercent: -fx * (s1 - 1) * 100, yPercent: -fy * (s1 - 1) * 100,
+          duration: duration, ease: ease(o) }, at);
+    },
+    // focal length only: no translate, so the frame stays flat
+    zoom: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var dir = opt(o, "direction", "in");
+      var a = sizeAmount(duration, o || {});
+      tl.fromTo(el, { scale: dir === "out" ? 1 + a : 1 },
+        { scale: dir === "out" ? 1 : 1 + a, duration: duration, ease: ease(o) }, at);
+    },
+    // rises/descends: vertical translate plus a small coordinated scale
+    crane: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var dir = opt(o, "direction", "up");
+      var a = sizeAmount(duration, o || {}) * 0.4;
+      var f = sweepAmount(duration, o || {});
+      var s0 = dir === "up" ? 1 + a : 1, s1 = dir === "up" ? 1 : 1 + a;
+      var y1 = dir === "down" ? -f * 100 : f * 100;
+      tl.fromTo(el, { yPercent: 0, scale: s0 },
+        { yPercent: y1, scale: s1, duration: duration, ease: ease(o) }, at);
+    },
+    // low-frequency seeded wobble; deterministic, never per-frame random jitter
+    handheld: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var amount = opt(o, "amount", 1), seed = opt(o, "seed", 7);
+      var amp = opt(o, "amplitude", 4), step = opt(o, "step", 0.1);
+      var n = Math.max(1, Math.ceil(duration / step)), d = duration / n, keys = [{ x: 0, y: 0, rotation: 0 }];
+      for (var i = 1; i <= n; i++) {
+        var t = i * d;
+        keys.push({
+          x: amount * amp * (2 * noise(t * 1.1, seed) - 1),
+          y: amount * amp * (2 * noise(t * 0.9, seed + 17) - 1),
+          rotation: amount * 0.25 * (2 * noise(t * 0.8, seed + 31) - 1)
+        });
+      }
+      tl.to(el, { keyframes: keys, duration: duration, ease: "none" }, at);
+    },
+    // focus jumps between two planes: blur leaves one element and lands on the other
+    rackFocus: function (tl, target, at, duration, o) {
+      o = o || {};
+      var scene = one(target);
+      var blur = opt(o, "blur", 6);
+      var pick = function (v) {
+        if (typeof v !== "string") return v;
+        return (scene && scene.querySelector ? scene.querySelector(v) : null) || one(v);
+      };
+      var a = pick(opt(o, "from", null)), b = pick(opt(o, "to", null));
+      if (!a || !b) { console.warn("MS.camera.rackFocus: needs o.from and o.to", target); return; }
+      tl.fromTo(a, { filter: "blur(0px)" },
+        { filter: "blur(" + blur + "px)", duration: duration, ease: ease(o) }, at);
+      tl.fromTo(b, { filter: "blur(" + blur + "px)" },
+        { filter: "blur(0px)", duration: duration, ease: ease(o) }, at);
+    },
+    // a fast push that lands hard; the loudest move in the vocabulary
+    crashZoom: function (tl, target, at, duration, o) {
+      var el = cam(target); if (!el) return;
+      var a = opt(o, "amount", 0.35);
+      tl.fromTo(el, { scale: 1 }, { scale: 1 + a, duration: duration, ease: ease(o) }, at);
     }
   };
 

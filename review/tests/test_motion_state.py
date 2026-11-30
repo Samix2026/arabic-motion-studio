@@ -149,6 +149,19 @@ class TestHelperMotion(MotionStateBase):
         self.assertEqual([], self.static_findings(report))
         self.assertEqual([], proposals, "no false trim_static_hold / duration proposal")
 
+    def test_camera_moves_are_parsed_helpers(self):
+        moves = ("pullBack", "pan", "tilt", "truck", "dolly", "zoom", "crane", "handheld",
+                 "rackFocus", "crashZoom")
+        body = scene("s1", 0, 30, '<div class="camera"></div>')
+        script = "\n".join('MS.camera.%s(tl, "#s1", %d, 2.5, { speed: "slow" });' % (m, 3 * i)
+                           for i, m in enumerate(moves))
+        project = self.build(body, script, duration=30, motion_lib=True)
+        model = htmlmodel.parse(project)
+        self.assertTrue(model.motion_parse_complete, model.unparsed_motion)
+        got = [(e.source, e.start, e.duration) for e in model.events if e.source.startswith("helper:camera.")]
+        self.assertEqual(got, [("helper:camera.%s" % m, float(3 * i), 2.5) for i, m in enumerate(moves)])
+        self.assertEqual("detected", model.motion_state(model.scene_by_index(1)))
+
     def test_d_unknown_helper_marks_scene_unknown(self):
         body = scene("s1", 0, 4, "")
         project = self.build(

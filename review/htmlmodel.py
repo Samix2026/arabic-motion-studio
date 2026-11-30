@@ -345,7 +345,7 @@ class CompositionModel:
 # sites. Each entry maps a helper path to:
 #   (target_arg, at_arg, default_duration, default_stagger, duration_arg)
 # `duration_arg` is the positional duration for helpers that take one
-# (camera.pushIn, shot.zoomToDetail, shot.panBetween); otherwise duration and
+# (camera.*, shot.zoomToDetail, shot.panBetween); otherwise duration and
 # stagger come from the options object after `at`.
 _MOTION_HELPERS = {
     "enter.fadeScale":    (1, 2, 0.6, 0.0, None),
@@ -359,6 +359,16 @@ _MOTION_HELPERS = {
     "exit.maskOut":       (1, 2, 0.45, 0.0, None),
     "exit.hardCut":       (1, 2, 0.0, 0.0, None),
     "camera.pushIn":      (1, 2, 0.0, 0.0, 3),
+    "camera.pullBack":    (1, 2, 0.0, 0.0, 3),
+    "camera.pan":         (1, 2, 0.0, 0.0, 3),
+    "camera.tilt":        (1, 2, 0.0, 0.0, 3),
+    "camera.truck":       (1, 2, 0.0, 0.0, 3),
+    "camera.dolly":       (1, 2, 0.0, 0.0, 3),
+    "camera.zoom":        (1, 2, 0.0, 0.0, 3),
+    "camera.crane":       (1, 2, 0.0, 0.0, 3),
+    "camera.handheld":    (1, 2, 0.0, 0.0, 3),
+    "camera.rackFocus":   (1, 2, 0.0, 0.0, 3),
+    "camera.crashZoom":   (1, 2, 0.0, 0.0, 3),
     "shot.cropTo":        (1, 3, 0.0, 0.0, None),
     "shot.zoomToDetail":  (1, 3, 0.0, 0.0, 4),
     "shot.panBetween":    (1, 4, 0.0, 0.0, 5),
