@@ -3,8 +3,8 @@ CRITICS → (FIX) → RENDER → QA → AUDIO.
 
 A stage result is PASS / WARN / FAIL / SKIPPED (critics: PENDING until a critic
 verdict is recorded). FAIL blocks every downstream stage. Every result is bound
-to the production hash (composition hash + meta.json + spec.json); a changed
-project makes earlier results STALE, so a builder's fix always goes back
+to the production hash (composition hash + meta.json + spec.json + media content);
+a changed project makes earlier results STALE, so a builder's fix always goes back
 through validation and the critics — it can never inherit an approval.
 
 State lives in ``<project>/production/`` (state.json, validation.json, trace.json,
@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 from design import brand_reach, context_scope, typography, visual_story
-from review import htmlmodel, pixels, process
+from review import htmlmodel, pixels, process, text_safety as textsafety
 from studio import prerender, trace as trace_mod
 
 SCHEMA = 1
@@ -75,13 +75,107 @@ def prod_dir(project: str) -> str:
 
 # ---------------------------------------------------------------- hash + state
 
+_MEDIA_EXT = frozenset((
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".bmp", ".ico", ".tif", ".tiff",
+    ".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv",
+    ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".flac", ".opus",
+    ".woff", ".woff2", ".ttf", ".otf", ".eot",
+))
+
+
+def _referenced_media(project: str) -> List[str]:
+    """Local media files referenced by index.html or its local stylesheets.
+
+    Resolution mirrors ``check_build``: relative to the project root first, then
+    to the referring file. Missing references are returned (as their resolved
+    candidate) so the hash records their absence; the build gate still fails
+    them. References outside the project are included: the build check accepts
+    them, and their bytes still decide what a frame looks like.
+    """
+    found: List[str] = []
+    for src in prerender._local_sources(project):
+        if not src.endswith((".html", ".css")):
+            continue
+        with open(src, encoding="utf-8") as fh:
+            text = _COMMENTS.sub(" ", fh.read())
+        for ref in _REF.findall(text) + _URL.findall(text):
+            ref = ref.strip()
+            if re.match(r"^([a-z]+:|//|%23)", ref) or "${" in ref:  # %23: SVG fragment
+                continue
+            if os.path.splitext(ref)[1].lower() not in _MEDIA_EXT:
+                continue
+            cands = [os.path.normpath(os.path.join(b, ref))
+                     for b in (project, os.path.dirname(src))]
+            found.append(next((c for c in cands if os.path.isfile(c)), cands[0]))
+    return found
+
+
+_MEDIA_SHA_CACHE: Dict[Tuple[str, int, int, int], str] = {}
+
+
+def _media_sha(path: str) -> str:
+    """Streaming sha256 of one media file, memoized per process by stat identity.
+
+    The content is read once per (path, size, mtime, ctime). A rewrite changes
+    those fields, so a replaced file is never served from the cache; the memo
+    only removes repeated reads of the same bytes (production_hash and the
+    trace/text-safety keys all ask for the same fingerprint).
+    """
+    st = os.stat(path)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    digest = _MEDIA_SHA_CACHE.get(key)
+    if digest is None:
+        digest = _sha(path)
+        _MEDIA_SHA_CACHE[key] = digest
+    return digest
+
+
+def _media_hash(project: str) -> str:
+    """Content hash of every asset a frame can depend on.
+
+    Every file under ``assets/`` (ASSET_POLICY keeps media there) plus local
+    media referenced from index.html/stylesheets, which the build check accepts
+    outside ``assets/`` too. Files are streamed through ``_media_sha`` so large
+    video and audio are never loaded whole. A missing reference contributes a
+    fixed "missing" marker (the build gate reports the ERROR); an existing path
+    that cannot be read or is not a regular file raises — never silently skipped.
+    """
+    entries: Dict[str, str] = {}
+    for dirpath, dirnames, files in os.walk(os.path.join(project, "assets")):
+        dirnames.sort()
+        for name in files:
+            p = os.path.join(dirpath, name)
+            if os.path.isfile(p):
+                entries.setdefault(os.path.relpath(p, project), p)
+    for p in _referenced_media(project):
+        entries.setdefault(os.path.relpath(p, project), p)
+    h = hashlib.sha256()
+    for rel in sorted(entries):
+        p = entries[rel]
+        h.update(rel.encode() + b"\0")
+        if os.path.isfile(p):
+            h.update(bytes.fromhex(_media_sha(p)))
+        elif os.path.exists(p):
+            raise OSError("media reference is not a regular file: %s" % p)
+        else:
+            h.update(b"missing")
+    return h.hexdigest()
+
+
+def media_fingerprint(project: str) -> str:
+    """Media identity shared by the production hash and the browser-trace cache."""
+    return _media_hash(project)
+
+
 def production_hash(project: str) -> str:
+    """Everything that decides the rendered result: composition + metadata + media bytes."""
     h = hashlib.sha256(trace_mod.composition_hash(project).encode())
     for name in ("meta.json", "spec.json"):
         p = os.path.join(project, name)
         if os.path.isfile(p):
             with open(p, "rb") as fh:
                 h.update(name.encode() + hashlib.sha256(fh.read()).digest())
+    h.update(b"\0media\0" + bytes.fromhex(_media_hash(project)))
     return h.hexdigest()
 
 
@@ -792,7 +886,7 @@ def _rate(s: str) -> float:
     return float(n) / float(d or 1) if float(d or 1) else 0.0
 
 
-def qa(path: str, brief: Dict, ctx: Dict) -> List[Dict]:
+def qa(path: str, brief: Dict, ctx: Dict, project: Optional[str] = None) -> List[Dict]:
     """Post-render facts against the brief. Separate from pre-render validation."""
     F = prerender.finding
     if not os.path.isfile(path):
@@ -854,7 +948,87 @@ def qa(path: str, brief: Dict, ctx: Dict) -> List[Dict]:
             if b["dip"]:
                 f.append(F(prerender.WARNING, "boundary_dip", "coverage dips at the %.2fs boundary" % b["boundary"],
                            source="qa", frame=int(b["at"] * fps), observed=b["min_coverage"]))
+    if project is None:
+        f.append(F(prerender.WARNING, "text_safety_skipped",
+                   "text-safety QA not run: no project directory supplied", source="qa"))
+    else:
+        f.extend(_text_safety_qa(project, path, ctx))
     return f
+
+
+def load_text_safety_trace(project: str, ctx: Dict) -> Tuple[Optional[Dict], Optional[str]]:
+    """Production trace for text attribution. Returns (doc, None) when usable, or (None, reason).
+
+    Any problem is a reason string: missing, malformed, wrong schema, stale (other composition),
+    truncated, or incomplete (frame count, element alpha/box tracks). Read-only."""
+    tpath = trace_mod.trace_path(project)
+    if not os.path.isfile(tpath):
+        return None, "missing: no production trace (a --no-trace run cannot verify text safety)"
+    try:
+        doc = _read_json(tpath)
+    except (OSError, ValueError):
+        return None, "malformed: production/trace.json is not valid JSON"
+    if not isinstance(doc, dict):
+        return None, "malformed: trace is not an object"
+    if doc.get("schema") != trace_mod.SCHEMA:
+        return None, "invalid: trace schema %s, expected %s (re-trace)" % (doc.get("schema"), trace_mod.SCHEMA)
+    if doc.get("composition_hash") != trace_mod.composition_hash(project):
+        return None, "stale: trace was recorded for a different composition (re-trace)"
+    if doc.get("media_fingerprint") != _media_hash(project):
+        return None, "stale: trace was recorded for different media (re-trace)"
+    if doc.get("truncated"):
+        return None, "incomplete: trace truncated %s element(s)" % doc.get("truncated")
+    if doc.get("frames") != ctx["frames"]:
+        return None, "incomplete: trace has %s frames, composition has %s" % (doc.get("frames"), ctx["frames"])
+    elements = doc.get("elements") or []
+    boxes = doc.get("boxes") or {}
+    tracks = doc.get("tracks") or {}
+    if not elements or not isinstance(boxes, dict) or not boxes:
+        return None, "incomplete: no element box geometry"
+    for e in elements:
+        if e.get("reason") == "scene":
+            continue
+        key = e["key"]
+        if not tracks.get(key + ".alpha"):
+            return None, "incomplete: element %s has no alpha track" % key
+        missing = [p for p in "xywh" if not (boxes.get(key) or {}).get(p)]
+        if missing:
+            return None, "incomplete: element %s lacks box.%s" % (key, ",".join(missing))
+    return doc, None
+
+
+def _text_safety_qa(project: str, path: str, ctx: Dict) -> List[Dict]:
+    """Arabic text safety on the rendered output (review/text_safety.py).
+
+    Production mode: an unusable trace is a blocking ERROR, because attribution cannot run and
+    enforcement must not silently degrade. With a valid trace: ERROR = confirmed visible text
+    outside the safe margin; WARNING = uncertain attribution with evidence; INFO = excluded
+    non-text shapes. Evidence lives in production/qa/text-safety/."""
+    F = prerender.finding
+    trace_doc, problem = load_text_safety_trace(project, ctx)
+    if problem is not None:
+        out = [F(prerender.ERROR, "text_safety_trace_unusable",
+                 "text safety cannot be verified: browser trace %s" % problem, source="qa")]
+        for f in textsafety.static_findings(project):
+            out.append(F(f["severity"], f["code"], f["detail"], source="qa", prop=f["where"]))
+        return out
+    try:
+        zone = textsafety.resolve_safe_zone(_meta(project), ctx["width"], ctx["height"])
+    except ValueError as e:
+        return [F(prerender.ERROR, "safe_zone_invalid", str(e), source="qa")]
+    results = textsafety.post_render_findings(
+        project, path, fps=ctx["fps"], width=ctx["width"], height=ctx["height"],
+        frames=ctx["frames"], scenes=ctx["scenes"], trace_doc=trace_doc,
+        out_dir=os.path.join(prod_dir(project), "qa", "text-safety"), zone=zone)
+    out = []
+    for r in results:
+        observed = {k: r.get(k) for k in ("time", "bbox", "owners", "classification", "edge", "evidence",
+                                           "zone_status", "where")
+                    if r.get(k) is not None}
+        out.append(F(r["severity"], r["code"], r["reason"], source="qa", scene=r.get("scene"),
+                     frame=r.get("frame"), prop=", ".join(r.get("owners") or []) or None,
+                     observed=observed or None))
+    return out
 
 
 def audio_qa(path: str, brief: Dict, ctx: Dict) -> Tuple[str, List[Dict]]:

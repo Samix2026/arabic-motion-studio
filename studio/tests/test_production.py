@@ -17,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from types import SimpleNamespace
 from unittest import mock
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -296,6 +297,110 @@ class TestGates(ProjectBase):
         run.assert_not_called()
 
 
+class TestMediaHash(ProjectBase):
+    """A frame depends on media bytes, so they belong to the production hash."""
+
+    def test_same_path_media_replacement_changes_the_hash(self):
+        self.write("assets/logo.png", "AAAA")
+        before = P.production_hash(self.p)
+        comp = T.composition_hash(self.p)
+        self.write("assets/logo.png", "BBBB")  # same path, same size, new pixels
+        self.assertNotEqual(P.production_hash(self.p), before)
+        self.assertEqual(T.composition_hash(self.p), comp,
+                         "the trace hash stays media-independent")
+
+    def test_unchanged_media_keeps_the_hash(self):
+        self.write("assets/logo.png", "PNG")
+        before = P.production_hash(self.p)
+        os.utime(os.path.join(self.p, "assets", "logo.png"), (1, 1))
+        self.assertEqual(P.production_hash(self.p), before,
+                         "freshness follows content, not mtime")
+
+    def test_referenced_media_outside_assets_changes_the_hash(self):
+        self.write("index.html", LEGACY_HTML % '<img src="media/card.png">')
+        os.makedirs(os.path.join(self.p, "media"))
+        self.write("media/card.png", "one")
+        before = P.production_hash(self.p)
+        self.write("media/card.png", "two")
+        self.assertNotEqual(P.production_hash(self.p), before)
+
+    def test_missing_referenced_media_still_fails_the_build_gate(self):
+        self.write("index.html", LEGACY_HTML % '<img src="assets/absent.png">')
+        missing = P.production_hash(self.p)  # absence is hashed, not raised
+        brief, _ = P.load_brief(self.p)
+        codes = [f["code"] for f in P.check_build(self.p, brief)
+                 if f["severity"] == prerender.ERROR]
+        self.assertIn("missing_asset", codes)
+        self.write("assets/absent.png", "now present")
+        self.assertNotEqual(P.production_hash(self.p), missing,
+                            "the hash records absence, so the file appearing is an edit")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read anything")
+    def test_unreadable_media_is_not_silently_skipped(self):
+        self.write("index.html", LEGACY_HTML % '<img src="media/card.png">')
+        os.makedirs(os.path.join(self.p, "media"))
+        path = os.path.join(self.p, "media", "card.png")
+        self.write("media/card.png", "PNG")
+        os.chmod(path, 0)
+        try:
+            with self.assertRaises(OSError):
+                P.production_hash(self.p)
+        finally:
+            os.chmod(path, 0o644)
+
+
+class TestMediaInvalidatesStages(ProjectBase):
+    """The production command must not reuse a render made from replaced media."""
+
+    def setUp(self):
+        super().setUp()
+        self.write("assets/logo.png", "PNG")
+        self.out = os.path.join(self.p, "renders", "video.mp4")
+        os.makedirs(os.path.dirname(self.out))
+        self.write("renders/video.mp4", "RENDER-FROM-THE-OLD-IMAGE")
+        h = P.production_hash(self.p)
+        for stage in ("brief", "spec", "build", "validation"):
+            P.record(self.p, stage, P.PASS, "ok", phash=h)
+        P.record(self.p, "render", P.PASS, "rendered", phash=h,
+                 details={"output": self.out, "sha256": P._sha(self.out)})
+        self.args = SimpleNamespace(project=self.p, rerun=False, no_trace=True,
+                                    refresh_trace=False, no_check=True, critics=False,
+                                    skip_critics=None, no_render=False, override=None,
+                                    overwrite=False)
+
+    def run_pipeline(self):
+        calls = []
+
+        def fake_render(*a, **k):
+            calls.append(1)
+            return {"status": P.PASS, "blocked": False, "seconds": 0.0,
+                    "output": self.out, "sha256": P._sha(self.out), "summary": "fake"}
+
+        with mock.patch.object(C, "_do_render", side_effect=fake_render), \
+                mock.patch.object(C, "run_qa", return_value=P.PASS), \
+                mock.patch.object(C, "run_validation", return_value=P.PASS), \
+                redirect_stdout(io.StringIO()):
+            code = C.cmd_production(self.args)
+        return code, calls
+
+    def test_unchanged_media_reuses_the_render(self):
+        code, calls = self.run_pipeline()
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [], "an untouched asset must not force a re-render")
+
+    def test_replaced_media_forces_a_render(self):
+        old = P.production_hash(self.p)
+        self.write("assets/logo.png", "DIFFERENT-PIXELS")
+        new = P.production_hash(self.p)
+        self.assertNotEqual(old, new)
+        state = P.load_state(self.p)
+        self.assertEqual(P.stage_status(state, "validation", new), "STALE")
+        self.assertEqual(P.stage_status(state, "render", new), "STALE")
+        code, calls = self.run_pipeline()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1, "the stale render must not be reused")
+
+
 class TestCritics(ProjectBase):
     def verdict(self, **kw):
         doc = {"critic": "motion", "reviewer": "motion-critic", "pack": "abc", "verdict": "PASS",
@@ -410,6 +515,60 @@ class TestTraceCacheAndFailure(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
         doc = T.load_cached(self.p, T.cache_key(self.p, self.ctx, {}))
         self.assertEqual(doc["composition_hash"], T.composition_hash(self.p))
+
+    def test_media_change_invalidates_the_geometry_trace(self):
+        asset = self.media()
+        run = mock.Mock(return_value=self.raw)
+        with self.patched(run):
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "traced")
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "cached")
+            self.assertEqual(run.call_count, 1)
+            with open(asset, "wb") as fh:
+                fh.write(b"BBBB")
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "traced")
+            self.assertEqual(run.call_count, 2)
+        with open(T.trace_path(self.p), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        self.assertEqual(doc["cache_key"], T.cache_key(self.p, self.ctx, {}),
+                         "the recorded key and a recomputed key agree")
+        self.assertEqual(doc["media_fingerprint"], P.media_fingerprint(self.p),
+                         "recorded metadata uses the same fingerprint as the key")
+
+    def test_unchanged_media_reuses_the_geometry_trace(self):
+        self.media()
+        run = mock.Mock(return_value=self.raw)
+        with self.patched(run):
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "traced")
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "cached")
+        self.assertEqual(run.call_count, 1,
+                         "an untouched asset must not force a re-trace")
+
+    def test_stale_text_safety_trace_is_rejected_after_media_change(self):
+        asset = self.media()
+        with self.patched(mock.Mock(return_value=self.boxed_raw())):
+            self.assertEqual(T.get_trace(self.p, self.ctx)["status"], "traced")
+        doc, problem = P.load_text_safety_trace(self.p, self.ctx)
+        self.assertIsNone(problem)
+        self.assertEqual(doc["media_fingerprint"], P.media_fingerprint(self.p))
+        with open(asset, "wb") as fh:
+            fh.write(b"BBBB")
+        doc, problem = P.load_text_safety_trace(self.p, self.ctx)
+        self.assertIsNone(doc, "geometry from the old media must not be accepted")
+        self.assertIn("different media", problem)
+
+    def media(self, content=b"AAAA"):
+        assets = os.path.join(self.p, "assets")
+        os.makedirs(assets, exist_ok=True)
+        path = os.path.join(assets, "still.png")
+        with open(path, "wb") as fh:
+            fh.write(content)
+        return path
+
+    def boxed_raw(self):
+        raw = json.loads(json.dumps(self.raw))
+        for prop, value in (("x", 40.0), ("y", 40.0), ("w", 20.0), ("h", 20.0)):
+            raw["tracks"]["glitch.box." + prop] = [value] * self.ctx["frames"]
+        return raw
 
     def test_stale_trace_is_never_used_when_tracer_missing(self):
         with self.patched(mock.Mock(return_value=self.raw)):

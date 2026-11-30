@@ -256,7 +256,7 @@ def run_qa(project, path=None) -> str:
     out = path or ((state["stages"].get("render") or {}).get("details") or {}).get("output") \
         or os.path.join(project, brief["delivery"]["file"])
     t0 = time.monotonic()
-    findings = P.qa(out, brief, ctx)
+    findings = P.qa(out, brief, ctx, project=project)
     _print_findings(findings)
     st = _record(project, "qa", findings, phash, brief["policy"], time.monotonic() - t0, extra={"output": out})
     if st == P.FAIL:
