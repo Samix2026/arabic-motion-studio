@@ -75,3 +75,7 @@ costgate/reports/*.md
 
 # Test/eval outputs
 tests/elevenlabs/
+
+# Publisher identities are private: only the neutral example ships (design/publisher.py)
+assets/brand/*
+!assets/brand/example-publisher/

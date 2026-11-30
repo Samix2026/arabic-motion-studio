@@ -1,0 +1,128 @@
+/*
+  lib/social.css — TikTok / Instagram Reels layer (copy into the project's lib/
+  next to the tech-news-ar lib files). Load it AFTER lib/type.css and lib/grammar.css.
+
+  Adds only what portrait social needs: platform safe-zone properties, chrome that
+  sits inside the safe zone, a subtitle band and the publisher end card. Publisher
+  elements (.pub-*) use only --pub-* (tools/apply-brand.py
+  assets/brand/<publisher>/brand.json index.html --as publisher), so a third-party
+  subject's --brand-* identity is never touched. Fallback colours are the neutral
+  example-publisher's.
+
+  Safe-zone values mirror meta.json → outputs.platforms.<p>.safe_zone (provisional
+  until verified). Text and chrome stay inside them; post-render QA checks it.
+*/
+
+:root {
+  /* union of the enabled platforms (TikTok right rail 150 px); keep in sync with meta.json */
+  --safe-top: 270px;
+  --safe-bottom: 672px;
+  --safe-left: 72px;
+  --safe-right: 150px;
+  --pub-ease: cubic-bezier(.12, .23, .5, 1);
+}
+
+/* Scenes lay text out inside the platform safe zone, not the generic portrait padding. */
+[data-profile="social-short"] .g,
+[data-profile="social-short"] .scene {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+/* Chrome inside the safe zone (the platform UI covers the frame edges). */
+[data-profile="social-short"] .g-chrome-top {
+  top: var(--safe-top);
+  left: var(--safe-left);
+  right: var(--safe-right);
+}
+[data-profile="social-short"] .g-chrome-bottom {
+  bottom: calc(var(--safe-bottom) + 24px);   /* clear of the zone edge, incl. glyph overhang */
+  left: var(--safe-left);
+  right: var(--safe-right);
+}
+
+/* The handle is publisher chrome: publisher colours, readable on light and dark fields.
+   (lib/type.css colours .t-handle for dark fields only.) */
+[data-profile="social-short"] .t-handle {
+  color: var(--pub-muted, #66707a);
+}
+[data-profile="social-short"][data-field="dark"] .t-handle {
+  color: var(--pub-dark-muted, #9aa5b1);
+}
+
+/* Burned-in subtitles: max 2 lines, just above the bottom safe edge. */
+.pub-subtitle {
+  position: absolute;
+  left: var(--safe-left);
+  right: var(--safe-right);
+  bottom: calc(var(--safe-bottom) + 96px);   /* above the chrome row */
+  direction: rtl;
+  text-align: center;
+  font-family: var(--ms-font);
+  font-size: var(--ts-subtitle);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--pub-dark-text, #ffffff);
+  background: var(--pub-dark-background, #111820);
+  border-radius: 0;
+  padding: 14px 28px 18px;
+  z-index: 45;
+}
+
+/* The one accent element: a square marker in the publisher highlight colour. */
+.pub-mark {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: var(--pub-highlight-color, #2f6fed);
+}
+
+/* Hairline rule in the publisher palette. */
+.pub-rule {
+  display: block;
+  height: 2px;
+  border-radius: 0;
+  background: var(--pub-border-color, #d9dce1);
+}
+
+/* Optional publisher end card: lockup PNG + one CTA verb + handle. */
+.pub-endcard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--pub-background, #f5f5f2);
+  border-radius: 0;
+}
+.pub-endcard.dark {
+  background: var(--pub-dark-background, #111820);
+}
+.pub-lockup {
+  width: 560px;          /* >= 333 px minimum at 1080 wide; clear space is the gap */
+  height: auto;
+  border-radius: 0;
+}
+.pub-cta {
+  direction: rtl;
+  font-family: var(--ms-font);
+  font-size: var(--ts-secondary);
+  font-weight: 500;
+  color: var(--pub-text, #1f2933);
+}
+.pub-endcard.dark .pub-cta {
+  color: var(--pub-dark-text, #ffffff);
+}
+.pub-handle {
+  direction: ltr;
+  font-family: var(--ms-font);
+  font-size: var(--ts-handle);
+  font-weight: 500;
+  color: var(--pub-muted, #66707a);
+}
+.pub-endcard.dark .pub-handle {
+  color: var(--pub-dark-muted, #9aa5b1);
+}

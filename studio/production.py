@@ -27,7 +27,7 @@ from typing import Dict, List, Optional, Tuple
 
 from design import brand_reach, context_scope, typography, visual_story
 from review import htmlmodel, pixels, process, text_safety as textsafety
-from studio import prerender, trace as trace_mod
+from studio import platforms, prerender, trace as trace_mod
 
 SCHEMA = 1
 PASS, WARN, FAIL, SKIPPED, PENDING = "PASS", "WARN", "FAIL", "SKIPPED", "PENDING"
@@ -74,6 +74,14 @@ def prod_dir(project: str) -> str:
 
 
 # ---------------------------------------------------------------- hash + state
+
+def trace_selectors(project: str, spec: Optional[Dict]) -> Dict:
+    """Declared trace selectors: spec.json's, plus the hook / logo / handle elements of a
+    social-short project (identical to spec.json's for every other project)."""
+    selectors = dict(((spec or {}).get("trace") or {}).get("selectors") or {})
+    selectors.update(platforms.trace_selectors(project))
+    return selectors
+
 
 _MEDIA_EXT = frozenset((
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".avif", ".bmp", ".ico", ".tif", ".tiff",
@@ -170,7 +178,10 @@ def media_fingerprint(project: str) -> str:
 def production_hash(project: str) -> str:
     """Everything that decides the rendered result: composition + metadata + media bytes."""
     h = hashlib.sha256(trace_mod.composition_hash(project).encode())
-    for name in ("meta.json", "spec.json"):
+    names = ("meta.json", "spec.json")
+    if platforms.is_social(platforms.meta_of(project)):
+        names += ("storyboard.md",)   # the social build checks read its Duration block
+    for name in names:
         p = os.path.join(project, name)
         if os.path.isfile(p):
             with open(p, "rb") as fh:
@@ -428,6 +439,7 @@ def check_build(project: str, brief: Dict) -> List[Dict]:
         if text in visible:
             f.append(prerender.finding(prerender.ERROR, "forbidden_text_present", "forbidden text in "
                                        "the composition", source="build", observed=text))
+    f.extend(platforms.build_findings(project))  # social-short projects only
     return f
 
 
@@ -495,8 +507,7 @@ def numeric_validation(project: str, ctx: Dict, spec: Optional[Dict], policy: Di
     review_frames = [x for s in spec.get("scenes") or [] for x in s.get("review_frames") or []
                      if isinstance(x, int)]
     if use_trace:
-        res = trace_mod.get_trace(project, ctx, (spec.get("trace") or {}).get("selectors") or {},
-                                  refresh=refresh_trace)
+        res = trace_mod.get_trace(project, ctx, trace_selectors(project, spec), refresh=refresh_trace)
         info["trace"] = {k: res[k] for k in ("status", "reason", "seconds")}
     else:
         res = {"status": "unavailable", "reason": "browser trace disabled (--no-trace)", "trace": None}
@@ -953,6 +964,7 @@ def qa(path: str, brief: Dict, ctx: Dict, project: Optional[str] = None) -> List
                    "text-safety QA not run: no project directory supplied", source="qa"))
     else:
         f.extend(_text_safety_qa(project, path, ctx))
+        f.extend(platforms.qa_findings(project, path, ctx))  # social-short projects only
     return f
 
 

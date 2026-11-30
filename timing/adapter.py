@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import Dict, List
 
-from .adapters import elevenlabs
+from .adapters import elevenlabs, whisper
 from .schema import TimingError
 
 _ADAPTERS = {
     "elevenlabs": elevenlabs.normalize,
+    "whisper": whisper.normalize,
 }
 
 

@@ -54,7 +54,7 @@ _TTS_COMMAND = ("ELEVENLABS_API_KEY=... python3 - <<'PY'\n"
                 "POST /v1/text-to-speech/<alice-voice-id>/with-timestamps?output_format=mp3_44100_128\n"
                 "PY")
 _REVIEW_COMMAND = "python3 review/cli.py review <project>"
-_RENDER_COMMAND = "npm run render -- . --skill=motion-graphics -q high -f 30 -o ./renders/preview.mp4"
+_RENDER_COMMAND = "npx hyperframes render . --skill=motion-graphics -q high -f 30 -o ./renders/preview.mp4"
 
 
 def _rel(path: Optional[str], project_dir: str) -> Optional[str]:

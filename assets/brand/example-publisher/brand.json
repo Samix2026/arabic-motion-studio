@@ -1,0 +1,117 @@
+{
+  "id": "example-publisher",
+  "company": "Your Publisher",
+  "aliases": [
+    "example-publisher"
+  ],
+  "role": "publisher",
+  "colorConfidence": "example",
+  "colorSources": [
+    "Neutral example identity shipped with Motion Studio; replace with your own publisher folder."
+  ],
+  "officialColors": {
+    "ink": "#1F2933",
+    "inkActive": "#111820",
+    "accent": "#2F6FED",
+    "paper": "#F5F5F2",
+    "rule": "#D9DCE1",
+    "muted": "#66707A",
+    "inkPale": "#9AA5B1",
+    "white": "#FFFFFF"
+  },
+  "tokens": {
+    "primary": "#1F2933",
+    "secondary": "#66707A",
+    "background": "#F5F5F2",
+    "backgroundGradient": "#F5F5F2",
+    "surface": "#FFFFFF",
+    "text": "#1F2933",
+    "muted": "#66707A",
+    "accentGradient": "#2F6FED",
+    "borderColor": "#D9DCE1",
+    "borderWidth": "2px",
+    "borderStyle": "solid",
+    "radius": "0px",
+    "gap": "40px",
+    "imageFit": "cover",
+    "imagePosition": "center",
+    "imageScale": "1",
+    "headlineWeight": "600",
+    "headlineTracking": "0",
+    "highlightColor": "#2F6FED",
+    "creditColor": "#66707A",
+    "progressFill": "#1F2933"
+  },
+  "darkVariant": {
+    "background": "#111820",
+    "surface": "#1F2933",
+    "text": "#FFFFFF",
+    "muted": "#9AA5B1",
+    "borderColor": "#33404D"
+  },
+  "identity": {
+    "palette": [
+      "#1F2933",
+      "#F5F5F2",
+      "#2F6FED",
+      "#111820",
+      "#9AA5B1",
+      "#D9DCE1"
+    ],
+    "paletteUse": "Paper field with ink type; ink-active field with white type for dark scenes. The accent marks the one element that matters per frame.",
+    "gradients": [],
+    "shapes": "Square corners, hairline rules.",
+    "motifs": [
+      "one accent marker per frame"
+    ],
+    "surface": "flat",
+    "motion": "short and functional; no bounce"
+  },
+  "typography": {
+    "arabic": "Alexandria",
+    "latin": "Alexandria",
+    "files": "assets/brand/example-publisher/fonts/"
+  },
+  "traits": {
+    "density": "low",
+    "imageTreatment": "cover-center",
+    "headlineTreatment": "plain-weight",
+    "creditTreatment": "muted",
+    "progressTreatment": "solid"
+  },
+  "logoRules": {
+    "allowed": true,
+    "placements": [
+      "end-card",
+      "cover"
+    ],
+    "files": "assets/brand/example-publisher/logo/ (hashes in SHA256SUMS)",
+    "handle": "@your_handle",
+    "note": "Placeholder logos. Color version on paper, -white version on dark fields. Clear space >= 1u (20% of the mark height). Never before 2.0 s."
+  },
+  "publisherChecks": {
+    "logoKinds": [
+      "lockup-horizontal",
+      "mark"
+    ],
+    "logoMin": {
+      "mark": [
+        "height",
+        67
+      ],
+      "lockup-horizontal": [
+        "width",
+        333
+      ]
+    },
+    "markShare": {
+      "mark.svg": 1.0,
+      "mark.png": 0.64,
+      "lockup-horizontal.png": 1.0
+    },
+    "clearSpaceU": 0.2,
+    "colorVariantMinBg": 179,
+    "whiteVariantMaxBg": 110
+  },
+  "notes": "Neutral example publisher. Copy this folder to assets/brand/<your-id>/, replace logos, fonts and tokens, regenerate SHA256SUMS, and set meta.json publisher to <your-id>."
+}
