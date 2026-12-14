@@ -79,3 +79,9 @@ tests/elevenlabs/
 # Publisher identities are private: only the neutral example ships (design/publisher.py)
 assets/brand/*
 !assets/brand/example-publisher/
+# Local artifacts kept out of the public repo (T1)
+/.orchestrator/
+/arabic-eval-video/
+/docs/demo/
+/runs/2026-12-02-ai-99-shortcuts-ar-v2.json
+/runs/2026-12-03-ai-99-shortcuts-ar-v3.json
