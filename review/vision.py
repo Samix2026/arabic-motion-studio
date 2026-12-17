@@ -250,6 +250,47 @@ def _measured_facts(render_path: str, model: htmlmodel.CompositionModel, px: Dic
     return facts
 
 
+def build_pace_clip(project_dir: str, render_path: str, out_dir: str) -> Dict:
+    """Write pace.mp4 to out_dir (outside the project): the two weakest pace
+    windows (red frame) and the strongest (green frame) of one explicit render,
+    side by side at half speed. An editing aid, never a verdict."""
+    if not render_path or not os.path.isfile(render_path):
+        raise ValueError("an explicit render is required for the pace clip")
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise RuntimeError("ffmpeg not found")
+    project_abs, out_abs = os.path.realpath(project_dir), os.path.realpath(out_dir)  # follow symlinks
+    if out_abs == project_abs or out_abs.startswith(project_abs + os.sep):
+        raise ValueError("pace clip must be written outside the project")
+    if os.path.islink(os.path.join(out_abs, "pace.mp4")):
+        raise ValueError("pace.mp4 in the output directory is a symlink; remove it first")
+    from . import analyzer, pixels
+    model = htmlmodel.parse(project_dir)
+    px = analyzer.load_rules().get("pixels") or {}
+    diag = px.get("diagnostics") or {}
+    fps = float(diag.get("fps", 10))
+    motion = []  # same measurement as the review report: same crop, same fps
+    pixels.near_still(render_path, model.width, model.height, fps=fps,
+                      content_crop=px.get("freeze_content_crop"), series_out=motion)
+    pace = pixels.pace_windows(motion, fps, window=float(diag.get("pace_window_seconds", 1.4)),
+                               tail=float(diag.get("pace_tail_seconds", 1.2)))
+    if pace is None:
+        raise ValueError("render is too short for one pace window, or motion could not be measured")
+    os.makedirs(out_abs, exist_ok=True)
+    out_path = os.path.join(out_abs, "pace.mp4")
+    panels = [(w, "#e5484d") for w in pace["weakest"]] + [(pace["strongest"], "#30a46c")]
+    height = 360 if model.width >= model.height else 480
+    cmd = [exe, "-v", "error", "-y"]
+    for w, _color in panels:
+        cmd += ["-ss", "%.3f" % w["start"], "-t", "%.3f" % (w["end"] - w["start"]), "-i", render_path]
+    graph = "".join("[%d:v]scale=-2:%d,setsar=1,setpts=2*PTS,pad=iw+16:ih+16:8:8:color=%s[p%d];"
+                    % (i, height, color, i) for i, (_w, color) in enumerate(panels))
+    graph += "%shstack=inputs=%d[o]" % ("".join("[p%d]" % i for i in range(len(panels))), len(panels))
+    cmd += ["-filter_complex", graph, "-map", "[o]", "-an", "-r", "30", "-pix_fmt", "yuv420p", out_path]
+    _run(cmd, out_path)
+    return {"render": render_path, "path": out_path, "panels": len(panels), "pace": pace}
+
+
 def build_critic_pack(project_dir: str, render_path: str, out_dir: str) -> Dict:
     """Write 1_sheet.jpg, 2_keys.jpg, 3_transitions.jpg and pack.md to out_dir
     (outside the project) for one explicitly named render."""

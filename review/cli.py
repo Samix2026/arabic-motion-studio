@@ -316,6 +316,21 @@ def cmd_critic_pack(args) -> int:
     return 0
 
 
+def cmd_pace_clip(args) -> int:
+    from review import vision
+    key = revision.state_key(args.project)
+    out_dir = args.out or os.path.join(vision.INPUTS_DIR, "%s-pace" % key)
+    try:
+        clip = vision.build_pace_clip(args.project, args.render, out_dir)
+    except (ValueError, RuntimeError) as exc:
+        print("Pace clip unavailable: %s" % exc)
+        return 1
+    print("Pace clip for %s: %s" % (clip["render"], clip["path"]))
+    print("Red frames: the weakest windows. Green frame: the strongest. Half speed.")
+    print(pixels.pace_summary(clip["pace"]))
+    return 0
+
+
 def cmd_status(args) -> int:
     key = revision.state_key(args.project)
     state = revision.load_state_view(args.project)
@@ -384,6 +399,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pair", help="second explicit render: build a blind pairwise pack instead")
     p.add_argument("--out", help="output directory (default: review/vision_inputs/<key>-critic|pair)")
     p.set_defaults(func=cmd_critic_pack)
+
+    p = sub.add_parser("pace-clip", help="weakest vs strongest pace windows side by side (half speed)")
+    p.add_argument("project")
+    p.add_argument("--render", required=True, help="explicit render path (never auto-selected)")
+    p.add_argument("--out", help="output directory (default: review/vision_inputs/<key>-pace)")
+    p.set_defaults(func=cmd_pace_clip)
 
     p = sub.add_parser("status", help="show revision and proposal state")
     p.add_argument("project")
