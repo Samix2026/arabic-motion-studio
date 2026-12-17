@@ -23,6 +23,7 @@ invented and nothing is written.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -396,6 +397,10 @@ _NON_MOTION_MS = {
 _MS_CALL = re.compile(r"\bMS\.((?:\w+\.)*\w+)\s*\(")
 _MS_DYNAMIC = re.compile(r"\bMS\.(?:\w+\.)*\w+\s*\[|\bMS\s*\[")
 _MOTION_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["'][^"']*(?:motion|world)\.js["']""")
+# Any <script ... src=...> in any case and quoting; `\s` keeps data-src out.
+_SCRIPT_SRC = re.compile(r"""<script\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""",
+                         re.I)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _NUM = re.compile(r"-?[0-9.]+")
 
 
@@ -658,5 +663,16 @@ def parse(project_dir: str) -> CompositionModel:
             "lib/motion.js or lib/world.js loaded but no resolvable motion helper call was parsed")
     if _MS_DYNAMIC.search(script):
         model.unparsed_motion.append("dynamic MS[...] motion invocation")
+    # A project-authored script (e.g. film.js) can hold the whole timeline; it is
+    # not parsed, so its motion is unknown, never static. Remote scripts and the
+    # shared engine under lib/ are not project motion.
+    for m in _SCRIPT_SRC.finditer(_HTML_COMMENT.sub("", html)):
+        src = next((g for g in m.groups() if g), "")
+        if not src or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", src) or src.startswith("//"):
+            continue  # remote script
+        if posixpath.normpath(src).startswith("lib/"):
+            continue  # shared engine, after resolving "./" and "../"
+        model.unparsed_motion.append(
+            "project script %s is not analyzed; motion defined there is unknown" % src)
 
     return model

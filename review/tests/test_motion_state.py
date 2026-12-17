@@ -270,5 +270,58 @@ class TestPixelFreezeAuthoritative(MotionStateBase):
         self.assertFalse(report["measurements"]["motion"]["parse_complete"])
 
 
+class TestProjectScriptMotionIsUnknown(MotionStateBase):
+    """Motion authored in a project script (film.js) is not parsed, so it is unknown, never static."""
+
+    def _project_with_head(self, raw: str) -> str:
+        project = self.build(scene("s1", 0, 4, ""), "", duration=4)
+        path = os.path.join(project, "index.html")
+        with open(path, encoding="utf-8") as fh:
+            html = fh.read()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(html.replace("</head>", raw + "</head>"))
+        return project
+
+    def _project_loading(self, *srcs: str) -> str:
+        return self._project_with_head("".join('<script src="%s"></script>' % s for s in srcs))
+
+    def test_valid_tag_spellings_are_still_project_scripts(self):
+        for raw in ('<SCRIPT SRC="film.js"></SCRIPT>', "<script src=film.js></script>",
+                    "<script defer src='film.js'></script>"):
+            model = htmlmodel.parse(self._project_with_head(raw))
+            self.assertTrue(any("film.js" in u for u in model.unparsed_motion), raw)
+
+    def test_a_path_that_climbs_out_of_lib_is_a_project_script(self):
+        model = htmlmodel.parse(self._project_loading("lib/../film.js"))
+        self.assertTrue(any("film.js" in u for u in model.unparsed_motion))
+
+    def test_commented_out_and_data_src_tags_are_not_scripts(self):
+        for raw in ('<!-- <script src="film.js"></script> -->',
+                    '<script data-src="film.js"></script>'):
+            project = self._project_with_head(raw)
+            model = htmlmodel.parse(project)
+            self.assertEqual([], model.unparsed_motion, raw)
+            self.assertTrue(model.is_static_hold_verified(model.scene_by_index(1)), raw)
+
+    def test_project_script_makes_the_hold_unverified_and_unproposed(self):
+        project = self._project_loading("film.js")
+        model = htmlmodel.parse(project)
+        self.assertTrue(any("film.js" in u for u in model.unparsed_motion))
+        self.assertFalse(model.is_static_hold_verified(model.scene_by_index(1)))
+        report, proposals = self.review(project)
+        self.assertEqual([], self.static_findings(report))
+        self.assertFalse([p for p in proposals if p["operation"].get("scene") == 1])
+        self.assertIn("static_hold_verified", {u["check"] for u in report["unavailable"]})
+
+    def test_shared_lib_and_remote_scripts_do_not_hide_a_real_static_hold(self):
+        project = self._project_loading("lib/canvas-text.js", "https://cdn.example/x.js",
+                                        "//cdn.example/y.js")
+        model = htmlmodel.parse(project)
+        self.assertEqual([], model.unparsed_motion)
+        self.assertTrue(model.is_static_hold_verified(model.scene_by_index(1)))
+        report, _proposals = self.review(project)
+        self.assertEqual(1, len(self.static_findings(report)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
