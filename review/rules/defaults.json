@@ -27,6 +27,8 @@
       "near_still_threshold": 0.05,
       "hold_report_seconds": 0.6,
       "long_hold_seconds": 2.0,
+      "pace_window_seconds": 1.4,
+      "pace_tail_seconds": 1.2,
       "empty_frame_coverage": 0.01,
       "boundary_window_seconds": 0.6,
       "boundary_dip_ratio": 0.35

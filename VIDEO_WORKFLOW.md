@@ -608,7 +608,7 @@ Advisory only — never a hard fail.
 | Format | build stage of `studio/cli.py validate` | composition = declared format (default 1920×1080) |
 | Grammar | `python3 design/cli.py validate .` | 0 errors (advisories reviewed) |
 | Novelty | `python3 design/cli.py novelty .` | advisories reviewed (never blocking) |
-| Diagnostics | `python3 review/cli.py review videos/<slug>` | advisory `empty_frame` / `long_hold` / `boundary_dip` findings reviewed (never blocking) |
+| Diagnostics | `python3 review/cli.py review videos/<slug>` | advisory `empty_frame` / `long_hold` / `boundary_dip` findings reviewed, and the `pace` line (weakest vs strongest windows) watched side by side (never blocking) |
 | Pre-render | `python3 studio/cli.py validate videos/<slug>` | 0 ERROR (one-frame outliers, malformed tracks, nondeterminism, impossible ranges); `Numeric trace` line states PASS or why SKIPPED (`PRODUCTION.md`) |
 | Output | `ffprobe` (or `python3 studio/cli.py qa videos/<slug>`) | codec/res/fps/duration as specified |
 

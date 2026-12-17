@@ -11,11 +11,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(_ROOT))
 
-from review import analyzer, pixels, reviewer, revision  # noqa: E402
+from review import analyzer, pixels, reviewer, revision, vision  # noqa: E402
+from review import cli as review_cli  # noqa: E402
 
 _FIXTURE = os.path.join(_ROOT, "tests", "fixtures", "mini_project")
 HAS_FFMPEG = bool(shutil.which("ffmpeg"))
@@ -31,6 +33,55 @@ class TestDiagnosticLogic(unittest.TestCase):
         # samples 2..5 still: frames 2..6 unchanged -> 0.2s to 0.6s at 10 fps
         runs = pixels._still_runs([1, 1, 0, 0, 0, 0, 1], 0.05, 10)
         self.assertEqual([{"start": 0.2, "end": 0.6, "duration": 0.4}], runs)
+
+    def test_pace_weakest_windows_do_not_overlap(self):
+        # 1 s moving, 2 s still, 3 s moving at 10 fps. Two weakest 1 s windows must sit side by side.
+        series = [5.0] * 10 + [0.0] * 20 + [5.0] * 30
+        res = pixels.pace_windows(series, 10, window=1.0, tail=0.0, count=2)
+        self.assertEqual([(1.0, 2.0), (2.0, 3.0)], [(w["start"], w["end"]) for w in res["weakest"]])
+        self.assertEqual(0.0, res["weakest"][0]["mean_motion"])
+
+    def test_pace_strongest_is_the_busiest_window(self):
+        series = [1.0] * 20 + [9.0] * 10 + [1.0] * 20
+        res = pixels.pace_windows(series, 10, window=1.0, tail=0.0)
+        self.assertEqual((2.0, 3.0, 9.0), (res["strongest"]["start"], res["strongest"]["end"],
+                                           res["strongest"]["mean_motion"]))
+
+    def test_pace_leaves_out_the_final_hold(self):
+        # 61 samples = 6.1 s; the last 1 s (9 measured intervals + the unmeasured last one) is still.
+        series = [3.0] * 51 + [0.0] * 9
+        res = pixels.pace_windows(series, 10, window=1.0, tail=1.0, count=3)
+        self.assertTrue(all(w["end"] <= 5.1 for w in res["weakest"]))
+        self.assertTrue(all(w["mean_motion"] == 3.0 for w in res["weakest"]))
+
+    def test_pace_summary_names_weakest_and_strongest_windows(self):
+        pace = pixels.pace_windows([5.0] * 10 + [0.0] * 20 + [5.0] * 30, 10, window=1.0, tail=0.0)
+        self.assertEqual("pace (context only): weakest 1.0-2.0s, 2.0-3.0s; strongest 0.0-1.0s",
+                         pixels.pace_summary(pace))
+        self.assertEqual("", pixels.pace_summary(None))
+
+    def test_report_markdown_shows_pace_only_when_measured(self):
+        pace = pixels.pace_windows([5.0] * 10 + [0.0] * 20 + [5.0] * 30, 10, window=1.0, tail=0.0)
+        with_pace = {"findings": [], "measurements": {"rendered": {"pace": pace}}}
+        self.assertIn(pixels.pace_summary(pace), review_cli.render_report_md(with_pace, []))
+        without = {"findings": [], "measurements": {"rendered": {"pace": None}}}
+        self.assertNotIn("pace (context only)", review_cli.render_report_md(without, []))
+        self.assertNotIn("pace (context only)", review_cli.render_report_md({"findings": []}, []))
+
+    def test_pace_counts_the_interval_after_the_last_difference(self):
+        # 2.6 s at 10 fps has 26 samples but 25 differences: exactly one window plus tail fits.
+        res = pixels.pace_windows([1.0] * 25, 10, window=1.4, tail=1.2)
+        self.assertIsNotNone(res)
+        self.assertEqual((0.0, 1.4), (res["weakest"][0]["start"], res["weakest"][0]["end"]))
+
+    def test_pace_without_a_tail_never_reads_past_the_series(self):
+        res = pixels.pace_windows([1.0] * 5 + [9.0] * 10, 10, window=1.0, tail=0.0)
+        self.assertEqual((0.5, 1.5, 9.0), (res["strongest"]["start"], res["strongest"]["end"],
+                                           res["strongest"]["mean_motion"]))
+
+    def test_pace_unavailable_when_video_too_short(self):
+        self.assertIsNone(pixels.pace_windows([1.0] * 15, 10, window=1.0, tail=1.0))
+        self.assertIsNone(pixels.pace_windows([], 10, window=1.0, tail=0.0))
 
     def test_empty_spans_skip_frame_zero_window(self):
         cov = [0.0, 0.0, 0.2, 0.2, 0.001, 0.002, 0.2]
@@ -72,6 +123,22 @@ class TestDiagnosticsOnRenders(unittest.TestCase):
         self.assertIsNotNone(res)
         self.assertGreaterEqual(res["longest_hold"], 1.0)
         self.assertTrue(any(h["start"] >= 0.9 and h["end"] <= 3.6 for h in res["holds"]))
+
+    def test_pace_weakest_window_falls_in_the_hold(self):
+        series = []
+        pixels.near_still(self._clip(), 320, 180, series_out=series)
+        res = pixels.pace_windows(series, 10, window=1.0, tail=0.5, count=1)
+        self.assertIsNotNone(res)
+        weakest = res["weakest"][0]
+        self.assertGreaterEqual(weakest["start"], 0.9)
+        self.assertLessEqual(weakest["end"], 3.6)
+        self.assertLess(res["strongest"]["start"], 0.6)  # the opening move, not the hold
+        self.assertGreater(res["strongest"]["mean_motion"], weakest["mean_motion"])
+
+    def test_critic_pack_facts_carry_the_pace_line(self):
+        model = SimpleNamespace(width=320, height=180, duration=4.0, scenes=[])
+        facts = vision._measured_facts(self._clip(), model, {})
+        self.assertTrue(any(f.startswith("pace (context only)") for f in facts))
 
     def test_empty_frames_and_dip_found(self):
         cov = pixels.coverage_series(self._clip(), 320, 180, 4.0)
@@ -115,6 +182,14 @@ class TestDiagnosticsAreAdvisory(unittest.TestCase):
         proposals, _notes = reviewer.review(self.project, report)
         ids = {f["id"] for f in diag}
         self.assertFalse([p for p in proposals if p["finding_id"] in ids])
+
+    def test_pace_is_reported_as_context_never_a_finding(self):
+        report = analyzer.analyze(self.project)
+        self.assertEqual("complete", report["measurement_status"]["pace"])
+        pace = report["measurements"]["rendered"]["pace"]
+        self.assertEqual(2, len(pace["weakest"]))
+        self.assertIn("strongest", pace)
+        self.assertNotIn("pace", {f["category"] for f in report["findings"]})
 
 
 if __name__ == "__main__":

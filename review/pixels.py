@@ -123,11 +123,12 @@ def _still_runs(series: Sequence[float], threshold: float, fps: float) -> List[D
 def near_still(path: str, width: int, height: int, *, fps: float = 10.0,
                threshold: float = 0.05, min_hold: float = 0.6,
                content_crop: Optional[Sequence[float]] = None,
-               timeout: int = 300) -> Optional[Dict]:
+               timeout: int = 300, series_out: Optional[List[float]] = None) -> Optional[Dict]:
     """Near-still time and holds from the rendered pixels (advisory context).
 
     Counts any pixel change as motion, so footage, grain or drifting particles
-    read as moving: a diagnostic, never a quality verdict."""
+    read as moving: a diagnostic, never a quality verdict. When series_out is
+    a list, the measured motion series is appended to it (for pace_windows)."""
     if not os.path.isfile(path):
         return None
     w, h = analysis_size(width, height)
@@ -138,11 +139,54 @@ def near_still(path: str, width: int, height: int, *, fps: float = 10.0,
         return None
     if not series:
         return None
+    if series_out is not None:
+        series_out.extend(series)
     runs = _still_runs(series, threshold, fps)
     return {"fps": fps, "threshold": threshold, "samples": len(series),
             "near_still_seconds": round(sum(r["duration"] for r in runs), 1),
             "holds": [r for r in runs if r["duration"] > min_hold],
             "longest_hold": max([r["duration"] for r in runs] or [0.0])}
+
+
+def pace_windows(series: Sequence[float], fps: float, *, window: float = 1.4,
+                 tail: float = 1.2, count: int = 2) -> Optional[Dict]:
+    """Weakest and strongest windows of a motion series, for side-by-side review.
+
+    Windows of `window` seconds slide one sample at a time and never include the
+    last `tail` seconds (an intentional still ending). The weakest `count`
+    windows are chosen greedily without overlapping each other. Returns None
+    when the video is too short for one window plus the tail. An editing aid:
+    a pan or drifting noise inflates the numbers, and the weakest window of any
+    film is not by itself a defect."""
+    n = max(1, int(round(window * fps)))
+    # series has one entry fewer than samples: the video runs one interval past its last entry.
+    last_start = min(len(series) - n, len(series) + 1 - int(round(tail * fps)) - n)
+    if last_start < 0:
+        return None
+    means = [sum(series[i:i + n]) / n for i in range(last_start + 1)]
+
+    def window_at(i: int) -> Dict:
+        return {"start": round(i / fps, 2), "end": round((i + n) / fps, 2),
+                "mean_motion": round(means[i], 4)}
+
+    weakest, taken = [], []
+    for i in sorted(range(len(means)), key=lambda k: (means[k], k)):
+        if len(weakest) == count:
+            break
+        if all(abs(i - j) >= n for j in taken):
+            taken.append(i)
+            weakest.append(window_at(i))
+    strongest = window_at(max(range(len(means)), key=lambda k: (means[k], -k)))
+    return {"window": window, "tail": tail, "weakest": weakest, "strongest": strongest}
+
+
+def pace_summary(pace: Optional[Dict]) -> str:
+    """One readable line for reports and the critic pack; empty when unmeasured."""
+    if not pace:
+        return ""
+    return "pace (context only): weakest %s; strongest %.1f-%.1fs" % (
+        ", ".join("%.1f-%.1fs" % (w["start"], w["end"]) for w in pace["weakest"]),
+        pace["strongest"]["start"], pace["strongest"]["end"])
 
 
 def coverage_series(path: str, width: int, height: int, duration: float, *,

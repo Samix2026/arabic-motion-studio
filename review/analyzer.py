@@ -556,11 +556,23 @@ def analyze(project_dir: str, rules: Optional[Dict] = None,
         # critic; never a hard fail and never a source of proposals.
         diag = px.get("diagnostics") or {}
         dfps = float(diag.get("fps", 10))
+        motion = []
         still = pixels.near_still(render_path, vw, vh, fps=dfps,
                                   threshold=float(diag.get("near_still_threshold", 0.05)),
                                   min_hold=float(diag.get("hold_report_seconds", 0.6)),
-                                  content_crop=px.get("freeze_content_crop"))
+                                  content_crop=px.get("freeze_content_crop"), series_out=motion)
         rendered["near_still"] = still
+        # Pace: weakest vs strongest windows, context for a side-by-side watch.
+        # Not a finding (every film has a weakest window), never scored or proposed.
+        pace = pixels.pace_windows(motion, dfps,
+                                   window=float(diag.get("pace_window_seconds", 1.4)),
+                                   tail=float(diag.get("pace_tail_seconds", 1.2))) if motion else None
+        rendered["pace"] = pace
+        if pace is None:
+            measurement_status["pace"] = "unavailable"
+            unavailable.append({"check": "pace", "reason": "video too short or motion measurement failed"})
+        else:
+            measurement_status["pace"] = "complete"
         if still is None:
             measurement_status["long_hold"] = "unavailable"
             unavailable.append({"check": "long_hold", "reason": "motion measurement failed"})
@@ -605,7 +617,7 @@ def analyze(project_dir: str, rules: Optional[Dict] = None,
                                             d["reference_coverage"]), 0.75)
     else:
         for check in ("frame_zero", "rendered_freeze", "shot_diversity",
-                      "long_hold", "empty_frame", "boundary_dip"):
+                      "long_hold", "pace", "empty_frame", "boundary_dip"):
             measurement_status[check] = "unavailable"
             unavailable.append({"check": check,
                                 "reason": probe_error or "no rendered video to analyze"})

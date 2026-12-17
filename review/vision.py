@@ -221,16 +221,22 @@ def _measured_facts(render_path: str, model: htmlmodel.CompositionModel, px: Dic
     diag = px.get("diagnostics") or {}
     fps = float(diag.get("fps", 10))
     facts = []
+    motion = []
     still = pixels.near_still(render_path, model.width, model.height, fps=fps,
                               threshold=float(diag.get("near_still_threshold", 0.05)),
                               min_hold=float(diag.get("hold_report_seconds", 0.6)),
-                              content_crop=px.get("freeze_content_crop"))
+                              content_crop=px.get("freeze_content_crop"), series_out=motion)
     if still:
         holds = sorted(still["holds"], key=lambda r: -r["duration"])[:6]
         facts.append("near-still %.1fs of %.1fs; holds > 0.6s: %s" % (
             still["near_still_seconds"], model.duration,
             ", ".join("%.1f-%.1f" % (r["start"], r["end"]) for r in holds) or "none"))
-    cov = pixels.coverage_series(render_path, model.width, model.height, model.duration, fps=fps)
+        pace = pixels.pace_summary(pixels.pace_windows(
+            motion, fps, window=float(diag.get("pace_window_seconds", 1.4)),
+            tail=float(diag.get("pace_tail_seconds", 1.2))))
+        if pace:
+            facts.append(pace)
+    cov =pixels.coverage_series(render_path, model.width, model.height, model.duration, fps=fps)
     if cov:
         spans = pixels.empty_spans(cov, fps, float(diag.get("empty_frame_coverage", 0.01)), 0.5)
         facts.append("near-empty frames: %s" % (

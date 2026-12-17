@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from review import analyzer, apply_proposal, proposal_schema, reviewer, revision  # noqa: E402
+from review import analyzer, apply_proposal, pixels, proposal_schema, reviewer, revision  # noqa: E402
 from review import inputs as review_inputs  # noqa: E402
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,6 +97,10 @@ def render_report_md(report: dict, proposals: list, evidence_status: str = None)
             lines.append("Status: %s" % p["status"])
         else:
             lines.append("Status: No safe proposal in V1")
+        lines.append("")
+    pace_line = pixels.pace_summary(((report.get("measurements") or {}).get("rendered") or {}).get("pace"))
+    if pace_line:
+        lines.append(pace_line)
         lines.append("")
     if report.get("unavailable"):
         lines.append("Unavailable checks:")

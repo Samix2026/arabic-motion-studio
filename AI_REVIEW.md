@@ -303,6 +303,7 @@ blind pairwise critic in both label positions and by the human in a blind A/B).
 | Check | Measures | Finding |
 |---|---|---|
 | near-still | seconds whose 10 fps frame difference (content crop) stays below 0.05 | none — context only |
+| pace | the two weakest (non-overlapping) and the strongest 1.4 s windows of the same motion series, excluding the last 1.2 s; `measurements.rendered.pace` | none — context only; watch them side by side |
 | `long_hold` | a near-still hold longer than 2 s | low, "Advisory:" |
 | `empty_frame` | frames after 0.5 s with content coverage below 0.01 | medium, "Advisory:" |
 | `boundary_dip` | coverage around a scene boundary below 35% of the nearby median | low, "Advisory:" |
