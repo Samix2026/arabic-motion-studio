@@ -103,7 +103,11 @@ class TestReview(ReviewTestBase):
         scene = next(s for s in report["measurements"]["scenes"]
                      if s["index"] == p["operation"]["scene"])
         hold = scene["static_hold"]
-        target = analyzer.load_rules()["timing"]["target_static_hold_seconds"]
+        timing = analyzer.load_rules()["timing"]
+        is_last = scene["index"] == max(report["measurements"]["scenes"],
+                                        key=lambda s: (s["end"], s["start"]))["index"]
+        target = timing["final_scene_target_static_hold_seconds" if is_last
+                        else "target_static_hold_seconds"]
         expected_to = round(max(scene["duration"] - (hold - target), 0.4), 3)
         self.assertAlmostEqual(expected_to, p["operation"]["to"], places=3)
         self.assertAlmostEqual(report["composition"]["duration"], p["duration_before"], places=3)

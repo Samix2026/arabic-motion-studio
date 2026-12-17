@@ -103,7 +103,11 @@ def review(project_dir: str, report: Dict, rules: Dict = None,
                     "hold not verified, not shortening on parser absence."
                     % (f["id"], scene.index, model.motion_state(scene)))
                 continue
-            target = float(rules["timing"]["target_static_hold_seconds"])
+            timing = rules["timing"]
+            is_final = scene.index == model.final_scene().index
+            target = float(timing.get("final_scene_target_static_hold_seconds",
+                                      timing["target_static_hold_seconds"])
+                           if is_final else timing["target_static_hold_seconds"])
             to = round(max(scene.duration - (float(val) - target), 0.4), 3)
             if to >= scene.duration:
                 continue

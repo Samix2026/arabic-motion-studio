@@ -239,6 +239,10 @@ class CompositionModel:
                 return s
         return None
 
+    def final_scene(self) -> Optional[Scene]:
+        """The scene that ends last on the timeline (HTML order is not time order)."""
+        return max(self.scenes, key=lambda s: (s.end, s.start), default=None)
+
     def scene_containing(self, t: float) -> Optional[Scene]:
         for s in self.scenes:
             if s.start <= t < s.end:

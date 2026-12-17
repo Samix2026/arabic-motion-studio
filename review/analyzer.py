@@ -321,7 +321,10 @@ def analyze(project_dir: str, rules: Optional[Dict] = None,
             # Only a verified hold may become a timeline finding. When motion
             # is unknown (unparsed helper calls), parser absence is not static
             # evidence; the pixel freeze check still reports real holds.
-            if m["static_hold_verified"] and hold > t["max_static_hold_seconds"]:
+            # The last scene may keep a longer, clean static ending (closing takeaway).
+            limit = (t.get("final_scene_max_static_hold_seconds", t["max_static_hold_seconds"])
+                     if s.index == model.final_scene().index else t["max_static_hold_seconds"])
+            if m["static_hold_verified"] and hold > limit:
                 sev = "high" if hold >= 2.0 else "medium"
                 add("scene_pacing", sev, s.index, hold, "seconds", "timeline",
                     "Final visual state remains static for %.2fs." % hold,

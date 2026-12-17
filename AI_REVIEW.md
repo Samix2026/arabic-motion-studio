@@ -49,6 +49,10 @@ available the check is reported under `unavailable` instead of being invented.
 
 - **scene pacing** — scene durations, per-scene **static hold** (scene end −
   last timeline event end inside the scene), duration outliers vs the median.
+  A static hold is flagged above 1.0 s (`max_static_hold_seconds`) and trimmed
+  toward 0.4 s; the **last scene** may keep a clean static ending: flagged
+  above 1.5 s (`final_scene_max_static_hold_seconds`), trimmed toward 1.2 s
+  (`final_scene_target_static_hold_seconds`).
 - **sfx timing** — each `<audio>` SFX start vs the nearest GSAP event start
   (signed offset in ms).
 - **music / silence gaps** — music lead/tail vs composition duration, missing

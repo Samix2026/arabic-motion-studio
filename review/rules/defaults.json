@@ -2,6 +2,8 @@
   "timing": {
     "max_static_hold_seconds": 1.0,
     "target_static_hold_seconds": 0.4,
+    "final_scene_max_static_hold_seconds": 1.5,
+    "final_scene_target_static_hold_seconds": 1.2,
     "narration_tail_padding_seconds": 0.3,
     "narration_visual_min_seconds": 1.0,
     "scene_outlier_ratio_high": 1.8,
